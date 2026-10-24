@@ -91,6 +91,12 @@ xcodebuild \
 
 没有 Developer ID 时，脚本会创建只适合本机验证的临时签名 DMG。正式公开发布的签名和公证方法见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+DMG 安装窗口的尺寸、背景图、图标坐标全部由 [scripts/dmg_layout.conf](scripts/dmg_layout.conf) 统一控制：背景图逻辑尺寸等于窗口内容区尺寸（700 × 504 pt），窗口在屏幕居中，无白边、无滚动条。打包完成后可执行下面命令校验真实 Finder 窗口布局：
+
+```bash
+./scripts/verify_dmg.sh dist/ClipboardHistory-v1.2.0.dmg
+```
+
 ## 开源许可
 
 本项目使用 [MIT License](LICENSE)。第三方依赖 `KeyboardShortcuts` 同样使用 MIT License。

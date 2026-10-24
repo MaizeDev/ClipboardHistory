@@ -13,3 +13,7 @@ dist/
 # Swift Package Manager local state
 .build/
 .swiftpm/
+
+# Python bytecode (vendored DMG packaging libraries)
+__pycache__/
+*.pyc

@@ -91,6 +91,12 @@ The project includes a reusable packaging script:
 
 Without a Developer ID certificate, the script creates an ad-hoc signed DMG suitable only for local testing. For production signing and notarization instructions, see [docs/RELEASING.md](docs/RELEASING.md).
 
+The DMG installer window is fully standardized by [scripts/dmg_layout.conf](scripts/dmg_layout.conf): the background image has the same logical size as the window content area (700 × 504 pt), the window is centered on screen, and there are no white edges or scrollbars. After packaging, verify the real Finder window layout with:
+
+```bash
+./scripts/verify_dmg.sh dist/ClipboardHistory-v1.2.0.dmg
+```
+
 ## License
 
 This project is available under the [MIT License](LICENSE). The `KeyboardShortcuts` dependency is also licensed under the MIT License.
