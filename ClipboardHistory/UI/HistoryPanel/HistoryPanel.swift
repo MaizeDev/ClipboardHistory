@@ -179,6 +179,7 @@ final class HistoryPanel: NSPanel {
 
         return point.y >= frame.height - HistoryPanelLayout.headerHeight
             && point.x >= HistoryPanelLayout.headerDragInset
+            && point.x <= HistoryPanelLayout.headerDragMaxX
     }
 
     private func rememberPosition() {

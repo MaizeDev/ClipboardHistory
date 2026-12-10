@@ -10,7 +10,7 @@ struct HistoryListView: View {
     @Environment(HistoryStore.self)
     private var store
 
-    @State
+    @Binding
     private var selectedItemID: UUID?
 
     /// 用户还没有手动操作（方向键、点击、固定、收藏、删除）时为 true。
@@ -19,12 +19,6 @@ struct HistoryListView: View {
     /// 一旦用户开始操作，就保持用户自己的选择。
     @State
     private var followsTopItem = true
-
-    /// 最近一次点击星标 / 图钉按钮的时间。
-    /// 卡片整体有“双击复制并关闭”的手势，它会和按钮上的快速连点同时被识别，
-    /// 所以按钮被点击后的一小段时间内，要忽略卡片上的双击。
-    @State
-    private var lastButtonInteractionDate = Date.distantPast
 
     /// 已经完成、并且和当前搜索框内容对应的匹配结果。
     /// 搜索在后台分片进行，结果没回来之前先展示原列表，避免界面卡住或闪空。
@@ -37,8 +31,6 @@ struct HistoryListView: View {
     /// 列表数据变化时加一，让搜索重新计算匹配结果。
     @State
     private var searchRevision = 0
-
-    private static let buttonInteractionGrace: TimeInterval = 0.6
 
     /// 搜索输入：搜索词、分区和列表版本。
     /// 任何一项变化都会取消上一次搜索，重新开始。
@@ -74,6 +66,7 @@ struct HistoryListView: View {
         searchText: String,
         section: HistoryPanelSection,
         typeFilter: HistoryPanelTypeFilter,
+        selectedItemID: Binding<UUID?>,
         commandRequest: HistoryPanelCommandRequest?,
         defaultCopyMode: ClipboardCopyMode,
         onDelete: @escaping (HistoryRow) -> Void,
@@ -88,6 +81,7 @@ struct HistoryListView: View {
         self.searchText = searchText
         self.section = section
         self.typeFilter = typeFilter
+        self._selectedItemID = selectedItemID
         self.commandRequest = commandRequest
         self.defaultCopyMode = defaultCopyMode
         self.onDelete = onDelete
@@ -107,12 +101,16 @@ struct HistoryListView: View {
         let visibleIDs = visibleItems.map(\.id)
 
         Group {
-            if scoped.isEmpty {
-                noHistoryState
-            } else if visibleItems.isEmpty {
-                noSearchResultsState
+            if visibleItems.isEmpty {
+                if !normalizedSearchQuery.isEmpty {
+                    noSearchResultsState
+                } else if scoped.isEmpty {
+                    noHistoryState
+                } else {
+                    noSearchResultsState
+                }
             } else {
-                historyCards(visibleItems, visibleIDs: visibleIDs)
+                historyRows(visibleItems, visibleIDs: visibleIDs)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -162,7 +160,7 @@ struct HistoryListView: View {
         }
     }
 
-    private func historyCards(
+    private func historyRows(
         _ visibleItems: [HistoryRow],
         visibleIDs: [UUID]
     ) -> some View {
@@ -172,30 +170,12 @@ struct HistoryListView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 8) {
-                        ForEach(visibleItems) { item in
-                            HistoryItemCard(
+                        ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
+                            HistoryPanelListRow(
                                 item: item,
                                 isSelected: selectedItemID == item.id,
-                                isListFocused: isListFocused,
                                 referenceDate: context.date,
-                                onTogglePin: {
-                                    noteButtonInteraction()
-                                    followsTopItem = false
-                                    onFocusList()
-                                    onTogglePin(item)
-                                },
-                                onToggleFavorite: {
-                                    noteButtonInteraction()
-                                    followsTopItem = false
-                                    onFocusList()
-                                    onToggleFavorite(item)
-                                },
-                                onCopyOriginal: {
-                                    choose(item, mode: .original)
-                                },
-                                onCopyPlainText: {
-                                    choose(item, mode: .plainText)
-                                }
+                                shortcutNumber: index < 9 ? index + 1 : nil
                             )
                             .onTapGesture {
                                 followsTopItem = false
@@ -205,10 +185,6 @@ struct HistoryListView: View {
                             .simultaneousGesture(
                                 TapGesture(count: 2)
                                     .onEnded {
-                                        guard !isRecentButtonInteraction else {
-                                            return
-                                        }
-
                                         followsTopItem = false
                                         selectedItemID = item.id
                                         choose(item, mode: defaultCopyMode)
@@ -375,15 +351,6 @@ struct HistoryListView: View {
 
     // MARK: - Selection
 
-    private func noteButtonInteraction() {
-        lastButtonInteractionDate = Date()
-    }
-
-    private var isRecentButtonInteraction: Bool {
-        Date().timeIntervalSince(lastButtonInteractionDate)
-            < Self.buttonInteractionGrace
-    }
-
     private func reconcileSelection(in itemIDs: [UUID]) {
         if followsTopItem {
             selectedItemID = itemIDs.first
@@ -489,10 +456,29 @@ struct HistoryListView: View {
     // MARK: - Empty states
 
     private var noHistoryState: some View {
-        ContentUnavailableView {
-            Label(emptyStateTitle, systemImage: section.systemImage)
-        } description: {
-            Text(emptyStateDescription)
+        Group {
+            if hasItemsInCurrentSection && typeFilter != .all {
+                ContentUnavailableView {
+                    Label("没有\(typeFilter.title)记录", systemImage: typeFilter.symbol)
+                } description: {
+                    Text("切换到“全部”查看其他内容类型")
+                }
+            } else {
+                ContentUnavailableView {
+                    Label(emptyStateTitle, systemImage: section.systemImage)
+                } description: {
+                    Text(emptyStateDescription)
+                }
+            }
+        }
+    }
+
+    private var hasItemsInCurrentSection: Bool {
+        switch section {
+        case .history:
+            !store.rows.isEmpty
+        case .favorites:
+            store.rows.contains(where: \.isFavorite)
         }
     }
 
@@ -508,9 +494,9 @@ struct HistoryListView: View {
     private var emptyStateDescription: String {
         switch section {
         case .history:
-            "复制过的内容会以卡片显示在这里"
+            "复制过的内容会出现在这里"
         case .favorites:
-            "点击卡片上的星标，把重要内容长期保存在这里"
+            "选中一条记录后，点击星标将它收藏在这里"
         }
     }
 

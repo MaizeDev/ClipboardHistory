@@ -1,0 +1,361 @@
+//
+//  HistoryPanelDetailPane.swift
+//  ClipboardHistory
+//
+
+import AppKit
+import SwiftUI
+
+struct HistoryPanelDetailPane: View {
+
+    @Environment(HistoryStore.self)
+    private var store
+
+    let item: HistoryRow?
+    let referenceDate: Date
+    let defaultCopyMode: ClipboardCopyMode
+    let onCopyDefault: () -> Void
+    let onCopyAlternative: () -> Void
+    let onTogglePin: () -> Void
+    let onToggleFavorite: () -> Void
+    let onDelete: () -> Void
+
+    @State
+    private var imageThumbnail: NSImage?
+
+    @State
+    private var imageLoadFailed = false
+
+    @State
+    private var fileThumbnails: [String: NSImage] = [:]
+
+    var body: some View {
+        Group {
+            if let item {
+                detail(for: item)
+            } else {
+                ContentUnavailableView {
+                    Label("选择一条记录", systemImage: "doc.on.clipboard")
+                } description: {
+                    Text("完整内容和操作会显示在这里")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+        .padding(.bottom, 14)
+    }
+
+    private func detail(for item: HistoryRow) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            detailHeader(item)
+                .padding(.bottom, 16)
+
+            contentPreview(item)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            sourceLine(item)
+                .padding(.vertical, 14)
+
+            Divider()
+
+            actionBar(item)
+                .padding(.top, 12)
+        }
+        .task(id: item.contentHash) {
+            imageLoadFailed = false
+            imageThumbnail = nil
+
+            guard item.type == .image,
+                  store.cachedThumbnail(for: item) == nil else {
+                return
+            }
+
+            let image = await store.thumbnail(for: item)
+            imageThumbnail = image
+            imageLoadFailed = image == nil
+        }
+    }
+
+    private func detailHeader(_ item: HistoryRow) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: item.type.symbolName)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(item.type.tint)
+                .frame(width: 32, height: 32)
+                .background(item.type.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.type.displayName)
+                    .font(.system(size: 14, weight: .semibold))
+                Text(detailSubtitle(item))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            if item.isPinned {
+                Image(systemName: "pin.fill")
+                    .foregroundStyle(Color.accentColor)
+                    .help("已固定")
+            }
+            if item.isFavorite {
+                Image(systemName: "star.fill")
+                    .foregroundStyle(.yellow)
+                    .help("已收藏")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func contentPreview(_ item: HistoryRow) -> some View {
+        switch item.type {
+        case .text, .rtf:
+            let content = store.fullText(for: item) ?? "无法读取文字内容"
+            ScrollView {
+                Text(content)
+                    .font(previewFont(for: content, sourceApp: item.sourceAppName))
+                    .foregroundStyle(.primary)
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+            }
+            .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
+
+        case .image:
+            imagePreview(item)
+
+        case .fileURL:
+            filePreview(item.fileURLs)
+
+        case .unknown:
+            ContentUnavailableView(
+                "无法预览此内容",
+                systemImage: "questionmark.square.dashed",
+                description: Text("仍可尝试复制这条剪贴板记录")
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func imagePreview(_ item: HistoryRow) -> some View {
+        let thumbnail = store.cachedThumbnail(for: item) ?? imageThumbnail
+
+        ZStack {
+            RoundedRectangle(cornerRadius: 12)
+                .fill(.primary.opacity(0.035))
+
+            if let thumbnail {
+                Image(nsImage: thumbnail)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(12)
+            } else if imageLoadFailed {
+                ContentUnavailableView(
+                    "图片无法预览",
+                    systemImage: "photo",
+                    description: Text("图片记录仍保存在历史中")
+                )
+            } else {
+                ProgressView()
+                    .controlSize(.regular)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func filePreview(_ fileURLs: [URL]) -> some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(Array(fileURLs.enumerated()), id: \.offset) { _, url in
+                    HStack(spacing: 12) {
+                        fileThumbnail(for: url)
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(url.lastPathComponent)
+                                .font(.system(size: 13, weight: .medium))
+                                .lineLimit(1)
+                            Text(url.deletingLastPathComponent().path)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: 0)
+
+                        if !FileManager.default.fileExists(atPath: url.path) {
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .foregroundStyle(.orange)
+                                .help("文件已移动或删除")
+                        }
+                    }
+                    .padding(.vertical, 9)
+
+                    if url != fileURLs.last {
+                        Divider()
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
+        }
+        .task(id: fileURLs) {
+            await loadFileThumbnails(for: fileURLs)
+        }
+    }
+
+    @ViewBuilder
+    private func fileThumbnail(for url: URL) -> some View {
+        if let thumbnail = fileThumbnails[url.path] {
+            Image(nsImage: thumbnail)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 48, height: 42)
+                .background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 7))
+        } else {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                .resizable()
+                .scaledToFit()
+                .frame(width: 38, height: 38)
+        }
+    }
+
+    private func loadFileThumbnails(for fileURLs: [URL]) async {
+        for url in fileURLs.prefix(12) where fileThumbnails[url.path] == nil {
+            if let thumbnail = await FileThumbnailService.shared.thumbnail(for: url) {
+                fileThumbnails[url.path] = thumbnail
+            }
+        }
+    }
+
+    private func sourceLine(_ item: HistoryRow) -> some View {
+        HStack(spacing: 8) {
+            Image(nsImage: HistoryPreviewCache.shared.sourceIcon(
+                bundleID: item.sourceBundleID,
+                fallbackDescription: item.sourceAppName
+            ))
+            .resizable()
+            .scaledToFit()
+            .frame(width: 18, height: 18)
+
+            Text(item.sourceAppName.isEmpty ? "未知来源" : item.sourceAppName)
+                .lineLimit(1)
+
+            Spacer()
+
+            Text(
+                HistoryRelativeTimeFormatter.string(
+                    from: item.timestamp,
+                    relativeTo: referenceDate
+                )
+            )
+            .foregroundStyle(.secondary)
+        }
+        .font(.caption)
+    }
+
+    private func actionBar(_ item: HistoryRow) -> some View {
+        HStack(spacing: 8) {
+            Button(action: onCopyDefault) {
+                Label("复制", systemImage: "doc.on.clipboard")
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.regular)
+
+            if item.supportsPlainText {
+                let alternativeMode = defaultCopyMode.alternative
+                Button(action: onCopyAlternative) {
+                    Label(alternativeMode.title, systemImage: alternativeMode == .plainText ? "textformat" : "doc.richtext")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+            }
+
+            Spacer(minLength: 2)
+
+            Button(action: onTogglePin) {
+                Label(item.isPinned ? "取消固定" : "固定", systemImage: item.isPinned ? "pin.fill" : "pin")
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.bordered)
+            .help(item.isPinned ? "取消固定" : "固定到历史顶部")
+
+            Button(action: onToggleFavorite) {
+                Label(item.isFavorite ? "取消收藏" : "收藏", systemImage: item.isFavorite ? "star.fill" : "star")
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.bordered)
+            .foregroundStyle(item.isFavorite ? Color.yellow : Color.secondary)
+            .help(item.isFavorite ? "取消收藏" : "收藏这条记录")
+
+            Button(role: .destructive, action: onDelete) {
+                Label("删除", systemImage: "trash")
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.bordered)
+            .help("删除记录")
+        }
+    }
+
+    private func detailSubtitle(_ item: HistoryRow) -> String {
+        switch item.type {
+        case .text, .rtf:
+            let count = store.fullText(for: item)?.count ?? 0
+            return "\(count) 个字符"
+        case .image:
+            return "剪贴板图片"
+        case .fileURL:
+            return "\(item.fileURLs.count) 个文件"
+        case .unknown:
+            return "剪贴板内容"
+        }
+    }
+
+    private func previewFont(for content: String, sourceApp: String) -> Font {
+        let appName = sourceApp.localizedLowercase
+        let firstLines = content.components(separatedBy: .newlines).prefix(12)
+        let codeMarkers = ["func ", "class ", "struct ", "import ", "let ", "var "]
+        let resemblesCode = appName.contains("xcode")
+            || firstLines.contains { line in
+                codeMarkers.contains(where: line.contains)
+                    || line.contains("{")
+                    || line.contains("};")
+            }
+
+        return .system(.body, design: resemblesCode ? .monospaced : .default)
+    }
+}
+
+private extension ClipboardContentType {
+    var displayName: String {
+        switch self {
+        case .text: "文字"
+        case .rtf: "富文本"
+        case .image: "图片"
+        case .fileURL: "文件"
+        case .unknown: "其他"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .text, .rtf: "text.alignleft"
+        case .image: "photo"
+        case .fileURL: "doc.on.doc"
+        case .unknown: "questionmark.square"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .text, .rtf: .accentColor
+        case .image: .purple
+        case .fileURL: .orange
+        case .unknown: .secondary
+        }
+    }
+}
