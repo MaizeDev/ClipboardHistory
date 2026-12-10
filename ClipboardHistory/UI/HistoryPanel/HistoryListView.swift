@@ -45,6 +45,7 @@ struct HistoryListView: View {
     private struct SearchInput: Equatable {
         let query: String
         let section: HistoryPanelSection
+        let typeFilter: HistoryPanelTypeFilter
         let revision: Int
     }
 
@@ -52,10 +53,12 @@ struct HistoryListView: View {
     private struct CompletedSearch: Equatable {
         let query: String
         let section: HistoryPanelSection
+        let typeFilter: HistoryPanelTypeFilter
     }
 
     let searchText: String
     let section: HistoryPanelSection
+    let typeFilter: HistoryPanelTypeFilter
     let commandRequest: HistoryPanelCommandRequest?
     let defaultCopyMode: ClipboardCopyMode
     let onDelete: (HistoryRow) -> Void
@@ -70,6 +73,7 @@ struct HistoryListView: View {
     init(
         searchText: String,
         section: HistoryPanelSection,
+        typeFilter: HistoryPanelTypeFilter,
         commandRequest: HistoryPanelCommandRequest?,
         defaultCopyMode: ClipboardCopyMode,
         onDelete: @escaping (HistoryRow) -> Void,
@@ -83,6 +87,7 @@ struct HistoryListView: View {
     ) {
         self.searchText = searchText
         self.section = section
+        self.typeFilter = typeFilter
         self.commandRequest = commandRequest
         self.defaultCopyMode = defaultCopyMode
         self.onDelete = onDelete
@@ -127,6 +132,10 @@ struct HistoryListView: View {
             followsTopItem = true
             reconcileSelection(in: visibleIDs)
         }
+        .onChange(of: typeFilter) {
+            followsTopItem = true
+            reconcileSelection(in: visibleIDs)
+        }
         .onChange(of: isListFocused) {
             // 进入列表焦点后，选中项固定下来，不再自动跟随最上面一条。
             if isListFocused {
@@ -146,6 +155,7 @@ struct HistoryListView: View {
         .task(id: SearchInput(
             query: normalizedSearchQuery,
             section: section,
+            typeFilter: typeFilter,
             revision: searchRevision
         )) {
             await updateSearchMatches()
@@ -161,7 +171,7 @@ struct HistoryListView: View {
         TimelineView(.everyMinute) { context in
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 12) {
+                    LazyVStack(spacing: 8) {
                         ForEach(visibleItems) { item in
                             HistoryItemCard(
                                 item: item,
@@ -211,7 +221,7 @@ struct HistoryListView: View {
                             .id(item.id)
                         }
                     }
-                    .padding(16)
+                    .padding(12)
                 }
                 .scrollIndicators(.visible)
                 .onChange(of: selectedItemID) {
@@ -241,12 +251,19 @@ struct HistoryListView: View {
         scopedItems(for: section)
     }
 
-    private func scopedItems(for section: HistoryPanelSection) -> [HistoryRow] {
+    private func scopedItems(
+        for section: HistoryPanelSection,
+        typeFilter: HistoryPanelTypeFilter? = nil
+    ) -> [HistoryRow] {
+        let typeFilter = typeFilter ?? self.typeFilter
+
         switch section {
         case .history:
-            store.rows
+            return store.rows.filter { typeFilter.includes($0.type) }
         case .favorites:
-            store.rows.filter(\.isFavorite)
+            return store.rows.filter {
+                $0.isFavorite && typeFilter.includes($0.type)
+            }
         }
     }
 
@@ -261,7 +278,11 @@ struct HistoryListView: View {
             return nil
         }
 
-        return CompletedSearch(query: query, section: section)
+        return CompletedSearch(
+            query: query,
+            section: section,
+            typeFilter: typeFilter
+        )
     }
 
     private func visibleItems(from scoped: [HistoryRow]) -> [HistoryRow] {
@@ -305,6 +326,7 @@ struct HistoryListView: View {
     private func updateSearchMatches() async {
         let query = normalizedSearchQuery
         let targetSection = section
+        let targetTypeFilter = typeFilter
 
         guard !query.isEmpty else {
             searchMatchIDs = nil
@@ -317,7 +339,7 @@ struct HistoryListView: View {
             return
         }
 
-        let rows = scopedItems(for: targetSection)
+        let rows = scopedItems(for: targetSection, typeFilter: targetTypeFilter)
         var matched: Set<UUID> = []
         matched.reserveCapacity(rows.count / 4)
 
@@ -346,7 +368,8 @@ struct HistoryListView: View {
         searchMatchIDs = matched
         completedSearch = CompletedSearch(
             query: query,
-            section: targetSection
+            section: targetSection,
+            typeFilter: targetTypeFilter
         )
     }
 

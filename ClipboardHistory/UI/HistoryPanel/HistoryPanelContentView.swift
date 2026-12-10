@@ -7,8 +7,8 @@ import SwiftData
 import SwiftUI
 
 enum HistoryPanelLayout {
-    static let width: CGFloat = 460
-    static let height: CGFloat = 560
+    static let width: CGFloat = 520
+    static let height: CGFloat = 640
 
     /// 顶部标题栏的高度。这一块同时是拖动浮窗的区域。
     static let headerHeight: CGFloat = 58
@@ -54,12 +54,17 @@ struct HistoryPanelContentView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
 
+            typeFilters
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+
             Divider()
                 .opacity(0.45)
 
             HistoryListView(
                 searchText: viewState.searchText,
                 section: viewState.selectedSection,
+                typeFilter: viewState.selectedTypeFilter,
                 commandRequest: viewState.commandRequest,
                 defaultCopyMode: preferences.defaultCopyMode,
                 onDelete: onDelete,
@@ -115,6 +120,36 @@ struct HistoryPanelContentView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(.primary.opacity(0.10), lineWidth: 1)
+        }
+    }
+
+    private var typeFilters: some View {
+        HStack(spacing: 7) {
+            ForEach(HistoryPanelTypeFilter.allCases) { filter in
+                let isSelected = viewState.selectedTypeFilter == filter
+
+                Button {
+                    viewState.selectedTypeFilter = filter
+                } label: {
+                    Label(filter.title, systemImage: filter.symbol)
+                        .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                        .labelStyle(.titleAndIcon)
+                        .padding(.horizontal, 10)
+                        .frame(height: 27)
+                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                        .background {
+                            Capsule()
+                                .fill(isSelected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.045))
+                        }
+                        .overlay {
+                            Capsule()
+                                .strokeBorder(isSelected ? Color.accentColor.opacity(0.3) : Color.clear)
+                        }
+                }
+                .buttonStyle(.plain)
+                .help("只显示\(filter.title)记录")
+            }
+            Spacer(minLength: 0)
         }
     }
 

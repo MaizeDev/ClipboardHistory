@@ -51,7 +51,7 @@ struct HistoryItemCard: View {
     private var imageLoadFailed = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 9) {
             metadata
             contentPreview
 
@@ -59,7 +59,7 @@ struct HistoryItemCard: View {
                 copyActions
             }
         }
-        .padding(14)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
