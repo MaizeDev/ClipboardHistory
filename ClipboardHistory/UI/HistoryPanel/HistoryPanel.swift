@@ -21,6 +21,7 @@ final class HistoryPanel: NSPanel {
 
     private let viewState = HistoryPanelViewState()
     private var lastResignHideDate = Date.distantPast
+    private var pendingNotice: String?
 
     private static let positionOffsetKey = "historyPanelPositionOffset"
 
@@ -242,6 +243,19 @@ final class HistoryPanel: NSPanel {
         positionOnPointerScreen()
         makeKeyAndOrderFront(nil)
         requestSearchFocus()
+
+        if let pendingNotice {
+            self.pendingNotice = nil
+            viewState.showNotice(pendingNotice)
+        }
+    }
+
+    func showNotice(_ message: String) {
+        if isVisible {
+            viewState.showNotice(message)
+        } else {
+            pendingNotice = message
+        }
     }
 
     func hide() {

@@ -38,7 +38,8 @@ final class HistoryStore {
     // MARK: - Updating rows (called by HistoryManager)
 
     /// 从数据库重新读取全部记录。只在启动时使用。
-    func reload() {
+    @discardableResult
+    func reload() -> Bool {
         let descriptor = FetchDescriptor<HistoryItem>(
             sortBy: [
                 SortDescriptor(
@@ -52,11 +53,13 @@ final class HistoryStore {
             rows = try modelContext.fetch(descriptor).map(
                 HistoryRow.init(item:)
             )
+            return true
         } catch {
             storeLogger.error(
                 "读取剪贴板历史失败：\(error.localizedDescription, privacy: .public)"
             )
             rows = []
+            return false
         }
     }
 

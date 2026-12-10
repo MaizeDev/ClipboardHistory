@@ -34,6 +34,7 @@ final class HistoryManager {
 
     /// 界面读取历史记录的数据来源。
     let store: HistoryStore
+    let initialLoadSucceeded: Bool
 
     private let modelContext: ModelContext
     private let maximumUnpinnedItemCount: () -> Int
@@ -53,8 +54,10 @@ final class HistoryManager {
         self.retentionDays = retentionDays
         self.store = HistoryStore(modelContext: context)
 
-        normalizePinnedItems()
-        store.reload()
+        self.initialLoadSucceeded = store.reload()
+        if initialLoadSucceeded {
+            normalizePinnedItems()
+        }
     }
 
     // MARK: - Add

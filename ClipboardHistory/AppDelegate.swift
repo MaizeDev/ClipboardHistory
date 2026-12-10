@@ -54,8 +54,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let pasteService = PasteService()
 
-        monitor.onCapture = { [weak manager] capture in
-            manager?.add(capture: capture)
+        monitor.onCapture = { [weak manager, weak self] capture in
+            guard let manager else {
+                return
+            }
+
+            if case .failed = manager.add(capture: capture) {
+                self?.historyPanel?.showNotice(
+                    "这条内容没有保存成功。请检查磁盘空间后重试。"
+                )
+            }
         }
 
         historyManager = manager
@@ -139,7 +147,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 数据库出过问题（打不开、被迫新建）时，启动完成后告诉用户。
         if let issue = ModelContainerFactory.outcome.issue {
             presentPersistenceIssue(issue)
+        } else if !manager.initialLoadSucceeded {
+            presentHistoryReadFailure()
         }
+    }
+
+    private func presentHistoryReadFailure() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "无法读取剪贴板历史"
+        alert.informativeText = "本次启动没有成功读取历史数据库。现有历史和收藏可能仍保存在磁盘上；请先退出应用并保留数据库文件，不要清空历史或卸载应用，再联系开发者协助恢复。"
+        alert.addButton(withTitle: "好")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 
     private func presentPersistenceIssue(_ issue: PersistenceIssue) {
