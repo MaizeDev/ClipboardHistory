@@ -328,7 +328,7 @@ final class HistoryPanel: NSPanel {
         // 拖动由标题栏区域自己处理（见 isInDragRegion），不依赖窗口背景拖动。
         isMovableByWindowBackground = false
         isReleasedWhenClosed = false
-        hidesOnDeactivate = false
+        hidesOnDeactivate = true
         animationBehavior = .utilityWindow
         collectionBehavior = [
             .canJoinAllSpaces,

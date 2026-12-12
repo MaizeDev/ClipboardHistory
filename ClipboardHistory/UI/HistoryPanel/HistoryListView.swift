@@ -180,7 +180,7 @@ struct HistoryListView: View {
         TimelineView(.everyMinute) { context in
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 8) {
+                    LazyVStack(spacing: 2) {
                         ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
                             HistoryPanelListRow(
                                 item: item,
@@ -229,7 +229,9 @@ struct HistoryListView: View {
                             .id(item.id)
                         }
                     }
-                    .padding(12)
+                    .padding(.horizontal, 6)
+                    .padding(.top, 4)
+                    .padding(.bottom, 8)
                 }
                 .scrollIndicators(.visible)
                 .onChange(of: selectedItemID) {

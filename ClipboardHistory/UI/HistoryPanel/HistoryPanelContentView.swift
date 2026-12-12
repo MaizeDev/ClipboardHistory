@@ -3,14 +3,13 @@
 //  ClipboardHistory
 //
 
+import AppKit
 import SwiftData
 import SwiftUI
-import AppKit
 
 enum HistoryPanelLayout {
-    static let width: CGFloat = 760
-    static let height: CGFloat = 610
-    static let headerHeight: CGFloat = 76
+    static let width: CGFloat = 680
+    static let height: CGFloat = 620
     static let headerDragInset: CGFloat = 0
     static let headerDragMaxX: CGFloat = .greatestFiniteMagnitude
     static let headerDragEdgeHeight: CGFloat = 10
@@ -31,41 +30,62 @@ struct HistoryPanelContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(HistoryStore.self) private var store
 
-    var body: some View {
-        VStack(spacing: 0) {
-            header
-            categoryBar
-            if viewState.selectedTypeFilter == .app {
-                sourceAppPicker
-            }
+    private static let categoryChips: [SpotlightFilterBar<HistoryPanelTypeFilter>.Chip] = [
+        .init(tag: .all, title: "全部", symbol: "square.grid.2x2"),
+        .init(tag: .text, title: "文字", symbol: "text.alignleft"),
+        .init(tag: .image, title: "图片", symbol: "photo"),
+        .init(tag: .link, title: "链接", symbol: "link"),
+        .init(tag: .file, title: "文件", symbol: "doc"),
+        .init(tag: .app, title: "App", symbol: "app")
+    ]
 
-            HistoryListView(
-                searchText: viewState.searchText,
-                section: .history,
-                typeFilter: viewState.selectedTypeFilter,
-                selectedAppBundleID: viewState.selectedAppBundleID,
-                selectedItemID: $viewState.selectedItemID,
-                commandRequest: viewState.commandRequest,
-                defaultCopyMode: preferences.defaultCopyMode,
-                onDelete: onDelete,
-                onTogglePin: onTogglePin,
-                onToggleFavorite: onToggleFavorite,
-                onChoose: onChoose,
-                onCopyFailure: { item in viewState.showNotice(copyFailureMessage(for: item)) },
-                onClose: onClose,
-                isListFocused: viewState.isListFocused,
-                onFocusList: { viewState.focusList() }
-            )
-            .id(viewState.presentationID)
-            .environment(viewState)
+    var body: some View {
+        SpotlightPanel {
+            VStack(spacing: 0) {
+                SearchBar(
+                    text: $viewState.searchText,
+                    focusRequest: viewState.searchFocusRequest
+                )
+
+                categoryBar
+                if viewState.selectedTypeFilter == .app {
+                    sourceAppPicker
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 6)
+                }
+
+                HistoryListView(
+                    searchText: viewState.searchText,
+                    section: .history,
+                    typeFilter: viewState.selectedTypeFilter,
+                    selectedAppBundleID: viewState.selectedAppBundleID,
+                    selectedItemID: $viewState.selectedItemID,
+                    commandRequest: viewState.commandRequest,
+                    defaultCopyMode: preferences.defaultCopyMode,
+                    onDelete: onDelete,
+                    onTogglePin: onTogglePin,
+                    onToggleFavorite: onToggleFavorite,
+                    onChoose: onChoose,
+                    onCopyFailure: { item in
+                        viewState.showNotice(copyFailureMessage(for: item))
+                    },
+                    onClose: onClose,
+                    isListFocused: viewState.isListFocused,
+                    onFocusList: { viewState.focusList() }
+                )
+                .id(viewState.presentationID)
+                .environment(viewState)
+            }
         }
         .frame(width: HistoryPanelLayout.width, height: HistoryPanelLayout.height)
+        .preferredColorScheme(.dark)
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 if let noticeMessage = viewState.noticeMessage {
                     PanelNoticeBanner(message: noticeMessage)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
+
                 if viewState.undoCount > 0 {
                     UndoDeleteBanner(count: viewState.undoCount, onUndo: onUndoDelete)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -74,46 +94,29 @@ struct HistoryPanelContentView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
         }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: viewState.undoCount > 0)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: viewState.noticeMessage)
-        .background(.regularMaterial)
-        .clipShape(.rect(cornerRadius: 24))
-        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(.white.opacity(0.16), lineWidth: 1) }
-    }
-
-    private var header: some View {
-        HStack(spacing: 14) {
-            SearchBar(text: $viewState.searchText, focusRequest: viewState.searchFocusRequest)
-                .frame(maxWidth: .infinity)
-        }
-        .padding(.horizontal, 30)
-        .frame(height: HistoryPanelLayout.headerHeight)
+        .animation(
+            reduceMotion ? nil : .snappy(duration: 0.25),
+            value: viewState.undoCount > 0
+        )
+        .animation(
+            reduceMotion ? nil : .snappy(duration: 0.25),
+            value: viewState.noticeMessage
+        )
     }
 
     private var categoryBar: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 10) {
-                ForEach(HistoryPanelTypeFilter.allCases.filter { $0 != .app && $0 != .other }) { filter in
-                    Button {
-                        viewState.selectedTypeFilter = filter
-                        viewState.selectedAppBundleID = nil
-                    } label: {
-                        categoryLabel(filter)
-                    }
-                    .buttonStyle(.plain)
-                }
-                appCategoryButton
-            }
+        SpotlightFilterBar(
+            chips: Self.categoryChips,
+            selection: $viewState.selectedTypeFilter
+        )
+        .onChange(of: viewState.selectedTypeFilter) {
+            viewState.selectedAppBundleID = nil
         }
-        .scrollIndicators(.hidden)
-        .padding(.horizontal, 26)
-        .padding(.top, 12)
-        .padding(.bottom, 14)
     }
 
     private var sourceAppPicker: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 ForEach(sourceApps, id: \.bundleID) { app in
                     Button {
                         viewState.selectedAppBundleID = app.bundleID
@@ -121,56 +124,49 @@ struct HistoryPanelContentView: View {
                         Image(nsImage: app.icon)
                             .resizable()
                             .scaledToFit()
-                            .frame(width: 30, height: 30)
-                            .padding(5)
-                            .background(viewState.selectedAppBundleID == app.bundleID ? Color.primary.opacity(0.2) : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                            .frame(width: 25, height: 25)
+                            .padding(4)
+                            .background(
+                                viewState.selectedAppBundleID == app.bundleID
+                                    ? SpotlightTheme.chipSelected
+                                    : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            )
                     }
                     .buttonStyle(.plain)
                     .help(app.name)
                     .accessibilityLabel(app.name)
-                    .accessibilityAddTraits(viewState.selectedAppBundleID == app.bundleID ? .isSelected : [])
+                    .accessibilityAddTraits(
+                        viewState.selectedAppBundleID == app.bundleID ? .isSelected : []
+                    )
                 }
             }
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 4)
         }
+        .frame(height: 38)
         .scrollIndicators(.hidden)
-        .padding(.bottom, 10)
-    }
-
-    private func categoryLabel(_ filter: HistoryPanelTypeFilter) -> some View {
-        Label(filter.title, systemImage: filter.symbol)
-            .font(.system(size: 13, weight: .medium))
-            .frame(width: 100)
-            .frame(height: 38)
-            .foregroundStyle(viewState.selectedTypeFilter == filter && viewState.selectedAppBundleID == nil ? Color.primary : Color.secondary)
-            .background(viewState.selectedTypeFilter == filter && viewState.selectedAppBundleID == nil ? Color.primary.opacity(0.16) : Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
-            .modifier(CategoryGlassEffect(isSelected: viewState.selectedTypeFilter == filter && viewState.selectedAppBundleID == nil))
-    }
-
-    private var appCategoryButton: some View {
-        Button {
-            viewState.selectedTypeFilter = .app
-            viewState.selectedAppBundleID = nil
-        } label: {
-            Label("App", systemImage: "app")
-                .font(.system(size: 13, weight: .medium))
-                .frame(width: 100)
-                .frame(height: 38)
-                .foregroundStyle(viewState.selectedTypeFilter == .app && viewState.selectedAppBundleID == nil ? Color.primary : Color.secondary)
-                .background(viewState.selectedTypeFilter == .app && viewState.selectedAppBundleID == nil ? Color.primary.opacity(0.16) : Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
-                .modifier(CategoryGlassEffect(isSelected: viewState.selectedTypeFilter == .app && viewState.selectedAppBundleID == nil))
-        }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+        .background(SpotlightTheme.panelFill)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private var sourceApps: [(bundleID: String, name: String, icon: NSImage)] {
         var apps: [String: (name: String, icon: NSImage)] = [:]
-        for row in store.rows where !row.sourceBundleID.isEmpty && apps[row.sourceBundleID] == nil {
+
+        for row in store.rows where !row.sourceBundleID.isEmpty {
+            guard apps[row.sourceBundleID] == nil else {
+                continue
+            }
+
             apps[row.sourceBundleID] = (
                 row.sourceAppName.isEmpty ? row.sourceBundleID : row.sourceAppName,
-                HistoryPreviewCache.shared.sourceIcon(bundleID: row.sourceBundleID, fallbackDescription: row.sourceAppName)
+                HistoryPreviewCache.shared.sourceIcon(
+                    bundleID: row.sourceBundleID,
+                    fallbackDescription: row.sourceAppName
+                )
             )
         }
+
         return apps.map { (bundleID: $0.key, name: $0.value.name, icon: $0.value.icon) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
@@ -198,22 +194,22 @@ private struct PanelNoticeBanner: View {
     }
 }
 
-private struct CategoryGlassEffect: ViewModifier {
-    let isSelected: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.glassEffect(isSelected ? .regular.tint(.white.opacity(0.12)) : .regular, in: .rect(cornerRadius: 10))
-        } else {
-            content
-        }
-    }
-}
-
 #Preview {
-    let container = try! ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-    HistoryPanelContentView(viewState: HistoryPanelViewState(), preferences: AppPreferences(), onDelete: { _ in }, onUndoDelete: {}, onTogglePin: { _ in }, onToggleFavorite: { _ in }, onChoose: { _, _ in true }, onClose: {})
-        .environment(HistoryStore(modelContext: container.mainContext))
-        .padding(40)
+    let container = try! ModelContainer(
+        for: HistoryItem.self,
+        configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+    )
+
+    HistoryPanelContentView(
+        viewState: HistoryPanelViewState(),
+        preferences: AppPreferences(),
+        onDelete: { _ in },
+        onUndoDelete: {},
+        onTogglePin: { _ in },
+        onToggleFavorite: { _ in },
+        onChoose: { _, _ in true },
+        onClose: {}
+    )
+    .environment(HistoryStore(modelContext: container.mainContext))
+    .padding(40)
 }

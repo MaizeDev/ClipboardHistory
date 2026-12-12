@@ -14,19 +14,21 @@ struct HistoryPanelListRow: View {
     let referenceDate: Date
     let shortcutNumber: Int?
 
+    @State private var isHovered = false
+
     var body: some View {
         HStack(spacing: 14) {
             leadingVisual
-                .frame(width: 48, height: 48)
+                .frame(width: SpotlightTheme.iconSize, height: SpotlightTheme.iconSize)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     if item.isPinned {
                         Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(Color.accentColor)
                     }
                     Text(title)
-                        .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
-                        .foregroundStyle(.primary)
+                        .font(SpotlightTheme.titleFont)
+                        .foregroundStyle(.white)
                         .lineLimit(1)
                     if item.isFavorite {
                         Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow)
@@ -34,8 +36,8 @@ struct HistoryPanelListRow: View {
                 }
 
                 Text(summary)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .font(SpotlightTheme.subtitleFont)
+                    .foregroundStyle(SpotlightTheme.secondary)
                     .lineLimit(1)
 
                 HStack(spacing: 5) {
@@ -43,8 +45,8 @@ struct HistoryPanelListRow: View {
                     Text("·")
                     Text(HistoryRelativeTimeFormatter.string(from: item.timestamp, relativeTo: referenceDate))
                 }
-                .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 11))
+                .foregroundStyle(SpotlightTheme.tertiary)
                 .lineLimit(1)
             }
 
@@ -52,18 +54,20 @@ struct HistoryPanelListRow: View {
 
             if let shortcutNumber {
                 Text("⌘\(shortcutNumber)")
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(SpotlightTheme.tertiary)
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 78)
+        .padding(.horizontal, 12)
+        .frame(height: SpotlightTheme.rowHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(isSelected ? Color.primary.opacity(0.13) : .clear)
+            RoundedRectangle(cornerRadius: SpotlightTheme.rowRadius, style: .continuous)
+                .fill(isSelected ? SpotlightTheme.rowSelected : isHovered ? SpotlightTheme.rowHover : .clear)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 13))
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: isHovered)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title)，\(item.sourceAppName)，\(item.type.displayName)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])

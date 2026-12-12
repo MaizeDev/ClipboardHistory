@@ -16,51 +16,45 @@ struct SearchBar: View {
     private var isFocused: Bool
 
     var body: some View {
-        HStack(spacing: 16) {
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 26, weight: .regular))
-                .foregroundStyle(.gray)
+                    .font(.system(size: 20, weight: .regular))
+                    .foregroundStyle(SpotlightTheme.secondary)
 
-            TextField("搜索剪贴板历史", text: $text)
+                TextField(
+                    "",
+                    text: $text,
+                    prompt: Text("搜索剪贴板历史")
+                        .foregroundStyle(SpotlightTheme.secondary)
+                )
                 .textFieldStyle(.plain)
                 .focused($isFocused)
-                .font(.system(size: 28, weight: .regular))
+                .font(SpotlightTheme.searchFont)
 
-            if !text.isEmpty {
-                Button("清除搜索", systemImage: "xmark.circle.fill") {
-                    text = ""
-                    isFocused = true
+                if !text.isEmpty {
+                    Button("清除搜索", systemImage: "xmark.circle.fill") {
+                        text = ""
+                        isFocused = true
+                    }
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(SpotlightTheme.secondary)
+                    .buttonStyle(.plain)
+                    .help("清除搜索")
                 }
-                .labelStyle(.iconOnly)
-                .foregroundStyle(.secondary)
-                .buttonStyle(.plain)
-                .help("清除搜索")
             }
+            .padding(.horizontal, 10)
+            .frame(height: 40)
+
+            Rectangle()
+                .fill(SpotlightTheme.separator)
+                .frame(height: 1)
         }
-        .padding(.horizontal, 8)
-        .frame(height: 66)
-        .modifier(SearchFieldGlassEffect())
         .onAppear {
             isFocused = true
         }
         .onChange(of: focusRequest) {
             isFocused = true
-        }
-    }
-}
-
-private struct SearchFieldGlassEffect: ViewModifier {
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.glassEffect(.regular, in: .rect(cornerRadius: 16))
-        } else {
-            content
-                .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(.primary.opacity(0.08), lineWidth: 1)
-                }
         }
     }
 }
