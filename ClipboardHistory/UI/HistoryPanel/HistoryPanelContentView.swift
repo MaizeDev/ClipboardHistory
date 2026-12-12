@@ -105,8 +105,8 @@ struct HistoryPanelContentView: View {
                         .font(.system(size: 12, weight: .medium))
                         .frame(maxWidth: .infinity)
                         .frame(height: 34)
-                        .foregroundStyle(viewState.selectedTypeFilter == filter && viewState.selectedAppName == nil ? .primary : .secondary)
-                        .background(viewState.selectedTypeFilter == filter && viewState.selectedAppName == nil ? .primary.opacity(0.12) : .primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+                        .foregroundStyle(viewState.selectedTypeFilter == filter && viewState.selectedAppName == nil ? Color.primary : Color.secondary)
+                        .background(viewState.selectedTypeFilter == filter && viewState.selectedAppName == nil ? Color.primary.opacity(0.12) : Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
             }
@@ -124,8 +124,8 @@ struct HistoryPanelContentView: View {
                     .font(.system(size: 12, weight: .medium))
                     .frame(maxWidth: .infinity)
                     .frame(height: 34)
-                    .foregroundStyle(viewState.selectedAppName == nil ? .secondary : .primary)
-                    .background(viewState.selectedAppName == nil ? .primary.opacity(0.045) : .primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    .foregroundStyle(viewState.selectedAppName == nil ? Color.secondary : Color.primary)
+                    .background(viewState.selectedAppName == nil ? Color.primary.opacity(0.045) : Color.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
             }
             .menuStyle(.borderlessButton)
             .fixedSize(horizontal: false, vertical: true)

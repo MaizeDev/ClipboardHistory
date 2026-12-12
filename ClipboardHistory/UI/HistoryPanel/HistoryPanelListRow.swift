@@ -100,11 +100,11 @@ struct HistoryPanelListRow: View {
                 .first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             return firstLine.flatMap { $0.isEmpty ? nil : $0 } ?? "文字内容"
-        case .image: "图片"
+        case .image: return "图片"
         case .fileURL:
             guard let fileName = item.fileURLs.first?.lastPathComponent else { return "文件" }
             return item.fileURLs.count > 1 ? "\(fileName) 等 \(item.fileURLs.count) 个文件" : fileName
-        case .unknown: "剪贴板内容"
+        case .unknown: return "剪贴板内容"
         }
     }
 
@@ -117,9 +117,9 @@ struct HistoryPanelListRow: View {
                 return text.components(separatedBy: .newlines).dropFirst().first ?? "文字记录"
             }
             return firstLine
-        case .image: "图片记录 · 选择以预览"
-        case .fileURL: item.fileURLs.first?.path ?? "文件记录"
-        case .unknown: "其他剪贴板内容"
+        case .image: return "图片记录 · 选择以预览"
+        case .fileURL: return item.fileURLs.first?.path ?? "文件记录"
+        case .unknown: return "其他剪贴板内容"
         }
     }
 }
