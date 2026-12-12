@@ -38,6 +38,7 @@ struct HistoryListView: View {
         let query: String
         let section: HistoryPanelSection
         let typeFilter: HistoryPanelTypeFilter
+        let selectedAppName: String?
         let revision: Int
     }
 
@@ -46,11 +47,13 @@ struct HistoryListView: View {
         let query: String
         let section: HistoryPanelSection
         let typeFilter: HistoryPanelTypeFilter
+        let selectedAppName: String?
     }
 
     let searchText: String
     let section: HistoryPanelSection
     let typeFilter: HistoryPanelTypeFilter
+    let selectedAppName: String?
     let commandRequest: HistoryPanelCommandRequest?
     let defaultCopyMode: ClipboardCopyMode
     let onDelete: (HistoryRow) -> Void
@@ -66,6 +69,7 @@ struct HistoryListView: View {
         searchText: String,
         section: HistoryPanelSection,
         typeFilter: HistoryPanelTypeFilter,
+        selectedAppName: String? = nil,
         selectedItemID: Binding<UUID?>,
         commandRequest: HistoryPanelCommandRequest?,
         defaultCopyMode: ClipboardCopyMode,
@@ -81,6 +85,7 @@ struct HistoryListView: View {
         self.searchText = searchText
         self.section = section
         self.typeFilter = typeFilter
+        self.selectedAppName = selectedAppName
         self._selectedItemID = selectedItemID
         self.commandRequest = commandRequest
         self.defaultCopyMode = defaultCopyMode
@@ -134,6 +139,10 @@ struct HistoryListView: View {
             followsTopItem = true
             reconcileSelection(in: visibleIDs)
         }
+        .onChange(of: selectedAppName) {
+            followsTopItem = true
+            reconcileSelection(in: visibleIDs)
+        }
         .onChange(of: isListFocused) {
             // 进入列表焦点后，选中项固定下来，不再自动跟随最上面一条。
             if isListFocused {
@@ -154,6 +163,7 @@ struct HistoryListView: View {
             query: normalizedSearchQuery,
             section: section,
             typeFilter: typeFilter,
+            selectedAppName: selectedAppName,
             revision: searchRevision
         )) {
             await updateSearchMatches()
@@ -190,6 +200,27 @@ struct HistoryListView: View {
                                         choose(item, mode: defaultCopyMode)
                                     }
                             )
+                            .contextMenu {
+                                Button("复制", systemImage: "doc.on.clipboard") {
+                                    choose(item, mode: defaultCopyMode)
+                                }
+                                if item.supportsPlainText {
+                                    Button(defaultCopyMode.alternative.title, systemImage: "textformat") {
+                                        choose(item, mode: alternativeMode(for: item))
+                                    }
+                                }
+                                Divider()
+                                Button(item.isPinned ? "取消固定" : "固定", systemImage: "pin") {
+                                    onTogglePin(item)
+                                }
+                                Button(item.isFavorite ? "取消收藏" : "收藏", systemImage: "star") {
+                                    onToggleFavorite(item)
+                                }
+                                Divider()
+                                Button("删除", systemImage: "trash", role: .destructive) {
+                                    onDelete(item)
+                                }
+                            }
                             .accessibilityAddTraits(.isButton)
                             .accessibilityAddTraits(
                                 selectedItemID == item.id ? .isSelected : []
@@ -233,13 +264,17 @@ struct HistoryListView: View {
     ) -> [HistoryRow] {
         let typeFilter = typeFilter ?? self.typeFilter
 
+        let candidates: [HistoryRow]
         switch section {
         case .history:
-            return store.rows.filter { typeFilter.includes($0.type) }
+            candidates = store.rows
         case .favorites:
-            return store.rows.filter {
-                $0.isFavorite && typeFilter.includes($0.type)
-            }
+            candidates = store.rows.filter(\.isFavorite)
+        }
+
+        return candidates.filter { row in
+            (selectedAppName == nil || row.sourceAppName == selectedAppName)
+                && typeFilter.includes(row, fullText: store.previewText(for:))
         }
     }
 
@@ -257,7 +292,8 @@ struct HistoryListView: View {
         return CompletedSearch(
             query: query,
             section: section,
-            typeFilter: typeFilter
+            typeFilter: typeFilter,
+            selectedAppName: selectedAppName
         )
     }
 
@@ -303,6 +339,7 @@ struct HistoryListView: View {
         let query = normalizedSearchQuery
         let targetSection = section
         let targetTypeFilter = typeFilter
+        let targetAppName = selectedAppName
 
         guard !query.isEmpty else {
             searchMatchIDs = nil
@@ -345,7 +382,8 @@ struct HistoryListView: View {
         completedSearch = CompletedSearch(
             query: query,
             section: targetSection,
-            typeFilter: targetTypeFilter
+            typeFilter: targetTypeFilter,
+            selectedAppName: targetAppName
         )
     }
 

@@ -20,7 +20,7 @@ struct SearchBar: View {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
 
-            TextField("搜索文字、文件或来源应用", text: $text)
+            TextField("搜索剪贴板历史", text: $text)
                 .textFieldStyle(.plain)
                 .focused($isFocused)
 
@@ -36,10 +36,11 @@ struct SearchBar: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: 36)
-        .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
+        .font(.system(size: 17))
+        .frame(height: 48)
+        .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
         .overlay {
-            RoundedRectangle(cornerRadius: 10)
+            RoundedRectangle(cornerRadius: 13)
                 .stroke(.primary.opacity(0.08), lineWidth: 1)
         }
         .onAppear {

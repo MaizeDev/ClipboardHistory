@@ -177,7 +177,7 @@ final class HistoryPanel: NSPanel {
     private func isInDragRegion(_ event: NSEvent) -> Bool {
         let point = event.locationInWindow
 
-        return point.y >= frame.height - HistoryPanelLayout.headerHeight
+        return point.y >= frame.height - HistoryPanelLayout.headerDragEdgeHeight
             && point.x >= HistoryPanelLayout.headerDragInset
             && point.x <= HistoryPanelLayout.headerDragMaxX
     }

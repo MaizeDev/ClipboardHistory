@@ -3,127 +3,123 @@
 //  ClipboardHistory
 //
 
+import AppKit
 import SwiftUI
 
 struct HistoryPanelListRow: View {
 
-    @Environment(HistoryStore.self)
-    private var store
+    @Environment(HistoryStore.self) private var store
 
     let item: HistoryRow
     let isSelected: Bool
     let referenceDate: Date
     let shortcutNumber: Int?
 
-    var body: some View {
-        HStack(spacing: 11) {
-            Circle()
-                .fill(typeColor)
-                .frame(width: 8, height: 8)
+    @State private var imageThumbnail: NSImage?
 
-            VStack(alignment: .leading, spacing: 5) {
+    var body: some View {
+        HStack(spacing: 14) {
+            leadingVisual
+                .frame(width: 48, height: 48)
+
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     if item.isPinned {
-                        Image(systemName: "pin.fill")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
+                        Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(Color.accentColor)
                     }
-
-                    if item.isFavorite {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.yellow)
-                    }
-
                     Text(title)
-                        .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                        .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                        .truncationMode(.tail)
+                    if item.isFavorite {
+                        Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow)
+                    }
                 }
+
+                Text(summary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
 
                 HStack(spacing: 5) {
                     Text(item.sourceAppName.isEmpty ? "未知来源" : item.sourceAppName)
-                        .lineLimit(1)
-
                     Text("·")
-
-                    Text(
-                        HistoryRelativeTimeFormatter.string(
-                            from: item.timestamp,
-                            relativeTo: referenceDate
-                        )
-                    )
-                    .lineLimit(1)
+                    Text(HistoryRelativeTimeFormatter.string(from: item.timestamp, relativeTo: referenceDate))
                 }
                 .font(.system(size: 10.5))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
             }
 
-            Spacer(minLength: 3)
+            Spacer(minLength: 4)
 
             if let shortcutNumber {
                 Text("⌘\(shortcutNumber)")
                     .font(.system(size: 10, weight: .medium, design: .rounded))
                     .foregroundStyle(.tertiary)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 3)
-                    .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 5))
             }
         }
-        .padding(.horizontal, 10)
-        .frame(height: 53)
+        .padding(.horizontal, 14)
+        .frame(height: 78)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(isSelected ? Color.accentColor.opacity(0.13) : .clear)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(isSelected ? Color.primary.opacity(0.13) : .clear)
         }
-        .overlay(alignment: .leading) {
-            if isSelected {
-                Capsule()
-                    .fill(Color.accentColor)
-                    .frame(width: 3, height: 28)
-                    .padding(.leading, 1)
-            }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 9))
+        .contentShape(RoundedRectangle(cornerRadius: 13))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title)，\(item.sourceAppName)，\(item.type.displayName)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .task(id: item.contentHash) {
+            guard item.type == .image, store.cachedThumbnail(for: item) == nil else { return }
+            imageThumbnail = await store.thumbnail(for: item)
+        }
+    }
+
+    @ViewBuilder
+    private var leadingVisual: some View {
+        if item.type == .image, let thumbnail = store.cachedThumbnail(for: item) ?? imageThumbnail {
+            Image(nsImage: thumbnail)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 48, height: 48)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+        } else {
+            Image(nsImage: HistoryPreviewCache.shared.sourceIcon(bundleID: item.sourceBundleID, fallbackDescription: item.sourceAppName))
+                .resizable()
+                .scaledToFit()
+                .padding(3)
+        }
     }
 
     private var title: String {
         switch item.type {
         case .text, .rtf:
-            let preview = store.previewText(for: item)?
+            let firstLine = store.previewText(for: item)?
                 .components(separatedBy: .newlines)
                 .first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            if let preview, !preview.isEmpty {
-                return preview
-            }
-            return "文字内容"
-        case .image:
-            return "图片"
+            return firstLine.flatMap { $0.isEmpty ? nil : $0 } ?? "文字内容"
+        case .image: "图片"
         case .fileURL:
-            guard let firstFile = item.fileURLs.first?.lastPathComponent else {
-                return "文件"
-            }
-            if item.fileURLs.count > 1 {
-                return "\(firstFile) 等 \(item.fileURLs.count) 个文件"
-            }
-            return firstFile
-        case .unknown:
-            return "剪贴板内容"
+            guard let fileName = item.fileURLs.first?.lastPathComponent else { return "文件" }
+            return item.fileURLs.count > 1 ? "\(fileName) 等 \(item.fileURLs.count) 个文件" : fileName
+        case .unknown: "剪贴板内容"
         }
     }
 
-    private var typeColor: Color {
+    private var summary: String {
         switch item.type {
-        case .text, .rtf: Color.accentColor
-        case .image: Color.purple
-        case .fileURL: Color.orange
-        case .unknown: Color.secondary
+        case .text, .rtf:
+            let text = store.previewText(for: item) ?? ""
+            let firstLine = text.components(separatedBy: .newlines).first ?? ""
+            if firstLine == title {
+                return text.components(separatedBy: .newlines).dropFirst().first ?? "文字记录"
+            }
+            return firstLine
+        case .image: "图片记录 · 选择以预览"
+        case .fileURL: item.fileURLs.first?.path ?? "文件记录"
+        case .unknown: "其他剪贴板内容"
         }
     }
 }
