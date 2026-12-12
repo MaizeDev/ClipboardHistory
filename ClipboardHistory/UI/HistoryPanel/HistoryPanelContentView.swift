@@ -54,27 +54,67 @@ struct HistoryPanelContentView: View {
                         .padding(.bottom, 6)
                 }
 
-                HistoryListView(
-                    searchText: viewState.searchText,
-                    section: .history,
-                    typeFilter: viewState.selectedTypeFilter,
-                    selectedAppBundleID: viewState.selectedAppBundleID,
-                    selectedItemID: $viewState.selectedItemID,
-                    commandRequest: viewState.commandRequest,
-                    defaultCopyMode: preferences.defaultCopyMode,
-                    onDelete: onDelete,
-                    onTogglePin: onTogglePin,
-                    onToggleFavorite: onToggleFavorite,
-                    onChoose: onChoose,
-                    onCopyFailure: { item in
-                        viewState.showNotice(copyFailureMessage(for: item))
-                    },
-                    onClose: onClose,
-                    isListFocused: viewState.isListFocused,
-                    onFocusList: { viewState.focusList() }
-                )
-                .id(viewState.presentationID)
-                .environment(viewState)
+                HStack(spacing: 0) {
+                    HistoryListView(
+                        searchText: viewState.searchText,
+                        section: .history,
+                        typeFilter: viewState.selectedTypeFilter,
+                        selectedAppBundleID: viewState.selectedAppBundleID,
+                        selectedItemID: $viewState.selectedItemID,
+                        commandRequest: viewState.commandRequest,
+                        defaultCopyMode: preferences.defaultCopyMode,
+                        onDelete: onDelete,
+                        onTogglePin: onTogglePin,
+                        onToggleFavorite: onToggleFavorite,
+                        onChoose: onChoose,
+                        onCopyFailure: { item in
+                            viewState.showNotice(copyFailureMessage(for: item))
+                        },
+                        onClose: onClose,
+                        isListFocused: viewState.isListFocused,
+                        onFocusList: { viewState.focusList() }
+                    )
+                    .id(viewState.presentationID)
+                    .environment(viewState)
+                    .frame(width: viewState.isListFocused ? 276 : nil)
+                    .frame(maxWidth: viewState.isListFocused ? nil : .infinity)
+
+                    if viewState.isListFocused {
+                        Rectangle()
+                            .fill(SpotlightTheme.separator)
+                            .frame(width: 1)
+
+                        TimelineView(.everyMinute) { context in
+                            HistoryPanelDetailPane(
+                                item: selectedDetailItem,
+                                referenceDate: context.date,
+                                defaultCopyMode: preferences.defaultCopyMode,
+                                onCopyDefault: {
+                                    chooseSelected(mode: preferences.defaultCopyMode)
+                                },
+                                onCopyAlternative: {
+                                    chooseSelected(mode: preferences.defaultCopyMode.alternative)
+                                },
+                                onTogglePin: {
+                                    if let selectedDetailItem {
+                                        onTogglePin(selectedDetailItem)
+                                    }
+                                },
+                                onToggleFavorite: {
+                                    if let selectedDetailItem {
+                                        onToggleFavorite(selectedDetailItem)
+                                    }
+                                },
+                                onDelete: {
+                                    if let selectedDetailItem {
+                                        onDelete(selectedDetailItem)
+                                    }
+                                }
+                            )
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
             }
         }
         .frame(width: HistoryPanelLayout.width, height: HistoryPanelLayout.height)
@@ -169,6 +209,41 @@ struct HistoryPanelContentView: View {
 
         return apps.map { (bundleID: $0.key, name: $0.value.name, icon: $0.value.icon) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private var selectedDetailItem: HistoryRow? {
+        guard let selectedItemID = viewState.selectedItemID else {
+            return nil
+        }
+
+        return store.rows.first { row in
+            row.id == selectedItemID
+                && (viewState.selectedAppBundleID == nil
+                    || row.sourceBundleID == viewState.selectedAppBundleID)
+                && viewState.selectedTypeFilter.includes(
+                    row,
+                    fullText: store.previewText(for:)
+                )
+                && (viewState.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    || HistorySearch.matches(
+                        row,
+                        query: viewState.searchText.trimmingCharacters(in: .whitespacesAndNewlines),
+                        fullText: store.fullText(for:)
+                    ))
+        }
+    }
+
+    private func chooseSelected(mode: ClipboardCopyMode) {
+        guard let selectedDetailItem else {
+            return
+        }
+
+        guard onChoose(selectedDetailItem, mode) else {
+            viewState.showNotice(copyFailureMessage(for: selectedDetailItem))
+            return
+        }
+
+        onClose()
     }
 
     private func copyFailureMessage(for item: HistoryRow) -> String {
