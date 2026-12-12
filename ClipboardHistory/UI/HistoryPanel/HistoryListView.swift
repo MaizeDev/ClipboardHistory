@@ -38,7 +38,7 @@ struct HistoryListView: View {
         let query: String
         let section: HistoryPanelSection
         let typeFilter: HistoryPanelTypeFilter
-        let selectedAppName: String?
+        let selectedAppBundleID: String?
         let revision: Int
     }
 
@@ -47,13 +47,13 @@ struct HistoryListView: View {
         let query: String
         let section: HistoryPanelSection
         let typeFilter: HistoryPanelTypeFilter
-        let selectedAppName: String?
+        let selectedAppBundleID: String?
     }
 
     let searchText: String
     let section: HistoryPanelSection
     let typeFilter: HistoryPanelTypeFilter
-    let selectedAppName: String?
+    let selectedAppBundleID: String?
     let commandRequest: HistoryPanelCommandRequest?
     let defaultCopyMode: ClipboardCopyMode
     let onDelete: (HistoryRow) -> Void
@@ -69,7 +69,7 @@ struct HistoryListView: View {
         searchText: String,
         section: HistoryPanelSection,
         typeFilter: HistoryPanelTypeFilter,
-        selectedAppName: String? = nil,
+        selectedAppBundleID: String? = nil,
         selectedItemID: Binding<UUID?>,
         commandRequest: HistoryPanelCommandRequest?,
         defaultCopyMode: ClipboardCopyMode,
@@ -85,7 +85,7 @@ struct HistoryListView: View {
         self.searchText = searchText
         self.section = section
         self.typeFilter = typeFilter
-        self.selectedAppName = selectedAppName
+        self.selectedAppBundleID = selectedAppBundleID
         self._selectedItemID = selectedItemID
         self.commandRequest = commandRequest
         self.defaultCopyMode = defaultCopyMode
@@ -139,7 +139,7 @@ struct HistoryListView: View {
             followsTopItem = true
             reconcileSelection(in: visibleIDs)
         }
-        .onChange(of: selectedAppName) {
+        .onChange(of: selectedAppBundleID) {
             followsTopItem = true
             reconcileSelection(in: visibleIDs)
         }
@@ -159,11 +159,12 @@ struct HistoryListView: View {
         .onChange(of: store.rows) {
             searchRevision &+= 1
         }
+        .animation(.easeInOut(duration: 0.18), value: selectedAppBundleID)
         .task(id: SearchInput(
             query: normalizedSearchQuery,
             section: section,
             typeFilter: typeFilter,
-            selectedAppName: selectedAppName,
+            selectedAppBundleID: selectedAppBundleID,
             revision: searchRevision
         )) {
             await updateSearchMatches()
@@ -273,7 +274,7 @@ struct HistoryListView: View {
         }
 
         return candidates.filter { row in
-            (selectedAppName == nil || row.sourceAppName == selectedAppName)
+            (selectedAppBundleID == nil || row.sourceBundleID == selectedAppBundleID)
                 && typeFilter.includes(row, fullText: store.previewText(for:))
         }
     }
@@ -293,7 +294,7 @@ struct HistoryListView: View {
             query: query,
             section: section,
             typeFilter: typeFilter,
-            selectedAppName: selectedAppName
+            selectedAppBundleID: selectedAppBundleID
         )
     }
 
@@ -339,7 +340,7 @@ struct HistoryListView: View {
         let query = normalizedSearchQuery
         let targetSection = section
         let targetTypeFilter = typeFilter
-        let targetAppName = selectedAppName
+        let targetAppBundleID = selectedAppBundleID
 
         guard !query.isEmpty else {
             searchMatchIDs = nil
@@ -383,7 +384,7 @@ struct HistoryListView: View {
             query: query,
             section: targetSection,
             typeFilter: targetTypeFilter,
-            selectedAppName: targetAppName
+            selectedAppBundleID: targetAppBundleID
         )
     }
 

@@ -39,6 +39,7 @@ enum HistoryPanelTypeFilter: String, CaseIterable, Identifiable, Equatable {
     case link
     case file
     case other
+    case app
 
     var id: Self { self }
 
@@ -50,6 +51,7 @@ enum HistoryPanelTypeFilter: String, CaseIterable, Identifiable, Equatable {
         case .link: "链接"
         case .file: "文件"
         case .other: "其他"
+        case .app: "App"
         }
     }
 
@@ -61,6 +63,7 @@ enum HistoryPanelTypeFilter: String, CaseIterable, Identifiable, Equatable {
         case .link: "link"
         case .file: "doc"
         case .other: "ellipsis"
+        case .app: "app"
         }
     }
 
@@ -75,6 +78,7 @@ enum HistoryPanelTypeFilter: String, CaseIterable, Identifiable, Equatable {
         case .link: containsLink(row, fullText: fullText)
         case .file: row.type == .fileURL
         case .other: row.type == .unknown
+        case .app: true
         }
     }
 

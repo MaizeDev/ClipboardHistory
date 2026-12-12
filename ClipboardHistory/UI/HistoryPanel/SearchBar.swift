@@ -16,13 +16,15 @@ struct SearchBar: View {
     private var isFocused: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 16) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+                .font(.system(size: 26, weight: .regular))
+                .foregroundStyle(.gray)
 
             TextField("搜索剪贴板历史", text: $text)
                 .textFieldStyle(.plain)
                 .focused($isFocused)
+                .font(.system(size: 28, weight: .regular))
 
             if !text.isEmpty {
                 Button("清除搜索", systemImage: "xmark.circle.fill") {
@@ -35,19 +37,30 @@ struct SearchBar: View {
                 .help("清除搜索")
             }
         }
-        .padding(.horizontal, 12)
-        .font(.system(size: 17))
-        .frame(height: 48)
-        .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
-        .overlay {
-            RoundedRectangle(cornerRadius: 13)
-                .stroke(.primary.opacity(0.08), lineWidth: 1)
-        }
+        .padding(.horizontal, 8)
+        .frame(height: 66)
+        .modifier(SearchFieldGlassEffect())
         .onAppear {
             isFocused = true
         }
         .onChange(of: focusRequest) {
             isFocused = true
+        }
+    }
+}
+
+private struct SearchFieldGlassEffect: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            content.glassEffect(.regular, in: .rect(cornerRadius: 16))
+        } else {
+            content
+                .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(.primary.opacity(0.08), lineWidth: 1)
+                }
         }
     }
 }

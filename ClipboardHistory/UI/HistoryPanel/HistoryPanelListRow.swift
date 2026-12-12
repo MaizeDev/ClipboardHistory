@@ -3,7 +3,6 @@
 //  ClipboardHistory
 //
 
-import AppKit
 import SwiftUI
 
 struct HistoryPanelListRow: View {
@@ -14,8 +13,6 @@ struct HistoryPanelListRow: View {
     let isSelected: Bool
     let referenceDate: Date
     let shortcutNumber: Int?
-
-    @State private var imageThumbnail: NSImage?
 
     var body: some View {
         HStack(spacing: 14) {
@@ -70,26 +67,13 @@ struct HistoryPanelListRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title)，\(item.sourceAppName)，\(item.type.displayName)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .task(id: item.contentHash) {
-            guard item.type == .image, store.cachedThumbnail(for: item) == nil else { return }
-            imageThumbnail = await store.thumbnail(for: item)
-        }
     }
 
-    @ViewBuilder
     private var leadingVisual: some View {
-        if item.type == .image, let thumbnail = store.cachedThumbnail(for: item) ?? imageThumbnail {
-            Image(nsImage: thumbnail)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 48, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
-        } else {
-            Image(nsImage: HistoryPreviewCache.shared.sourceIcon(bundleID: item.sourceBundleID, fallbackDescription: item.sourceAppName))
-                .resizable()
-                .scaledToFit()
-                .padding(3)
-        }
+        Image(nsImage: HistoryPreviewCache.shared.sourceIcon(bundleID: item.sourceBundleID, fallbackDescription: item.sourceAppName))
+            .resizable()
+            .scaledToFit()
+            .padding(3)
     }
 
     private var title: String {

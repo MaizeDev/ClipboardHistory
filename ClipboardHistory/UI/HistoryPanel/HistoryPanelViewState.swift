@@ -29,7 +29,7 @@ final class HistoryPanelViewState {
     var searchText = ""
     var selectedSection = HistoryPanelSection.history
     var selectedTypeFilter = HistoryPanelTypeFilter.all
-    var selectedAppName: String?
+    var selectedAppBundleID: String?
     var selectedItemID: UUID?
 
     /// 每次关闭浮窗时更换。
@@ -123,7 +123,7 @@ final class HistoryPanelViewState {
         searchText = ""
         selectedSection = .history
         selectedTypeFilter = .all
-        selectedAppName = nil
+        selectedAppBundleID = nil
         selectedItemID = nil
         commandRequest = nil
         isListFocused = false

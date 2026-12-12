@@ -5,6 +5,7 @@
 
 import SwiftData
 import SwiftUI
+import AppKit
 
 enum HistoryPanelLayout {
     static let width: CGFloat = 760
@@ -33,15 +34,16 @@ struct HistoryPanelContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().opacity(0.45)
             categoryBar
-            Divider().opacity(0.35)
+            if viewState.selectedTypeFilter == .app {
+                sourceAppPicker
+            }
 
             HistoryListView(
                 searchText: viewState.searchText,
                 section: .history,
                 typeFilter: viewState.selectedTypeFilter,
-                selectedAppName: viewState.selectedAppName,
+                selectedAppBundleID: viewState.selectedAppBundleID,
                 selectedItemID: $viewState.selectedItemID,
                 commandRequest: viewState.commandRequest,
                 defaultCopyMode: preferences.defaultCopyMode,
@@ -76,66 +78,101 @@ struct HistoryPanelContentView: View {
         .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: viewState.noticeMessage)
         .background(.regularMaterial)
         .clipShape(.rect(cornerRadius: 24))
-        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(.primary.opacity(0.10), lineWidth: 1) }
+        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(.white.opacity(0.16), lineWidth: 1) }
     }
 
     private var header: some View {
         HStack(spacing: 14) {
             SearchBar(text: $viewState.searchText, focusRequest: viewState.searchFocusRequest)
                 .frame(maxWidth: .infinity)
-            Button("关闭剪贴板历史", systemImage: "xmark", action: onClose)
-                .labelStyle(.iconOnly)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .buttonStyle(.plain)
-                .help("关闭")
         }
-        .padding(.horizontal, 22)
+        .padding(.horizontal, 30)
         .frame(height: HistoryPanelLayout.headerHeight)
     }
 
     private var categoryBar: some View {
-        HStack(spacing: 9) {
-            ForEach(HistoryPanelTypeFilter.allCases) { filter in
-                Button {
-                    viewState.selectedTypeFilter = filter
-                    viewState.selectedAppName = nil
-                } label: {
-                    Label(filter.title, systemImage: filter.symbol)
-                        .font(.system(size: 12, weight: .medium))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 34)
-                        .foregroundStyle(viewState.selectedTypeFilter == filter && viewState.selectedAppName == nil ? Color.primary : Color.secondary)
-                        .background(viewState.selectedTypeFilter == filter && viewState.selectedAppName == nil ? Color.primary.opacity(0.12) : Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(HistoryPanelTypeFilter.allCases.filter { $0 != .app && $0 != .other }) { filter in
+                    Button {
+                        viewState.selectedTypeFilter = filter
+                        viewState.selectedAppBundleID = nil
+                    } label: {
+                        categoryLabel(filter)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                appCategoryButton
             }
-
-            Menu {
-                Button("所有来源应用") {
-                    viewState.selectedAppName = nil
-                }
-                Divider()
-                ForEach(sourceAppNames, id: \.self) { appName in
-                    Button(appName) { viewState.selectedAppName = appName }
-                }
-            } label: {
-                Label(viewState.selectedAppName ?? "App", systemImage: "app")
-                    .font(.system(size: 12, weight: .medium))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 34)
-                    .foregroundStyle(viewState.selectedAppName == nil ? Color.secondary : Color.primary)
-                    .background(viewState.selectedAppName == nil ? Color.primary.opacity(0.045) : Color.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
+        .scrollIndicators(.hidden)
+        .padding(.horizontal, 26)
+        .padding(.top, 12)
+        .padding(.bottom, 14)
     }
 
-    private var sourceAppNames: [String] {
-        Array(Set(store.rows.map(\.sourceAppName).filter { !$0.isEmpty })).sorted()
+    private var sourceAppPicker: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 12) {
+                ForEach(sourceApps, id: \.bundleID) { app in
+                    Button {
+                        viewState.selectedAppBundleID = app.bundleID
+                    } label: {
+                        Image(nsImage: app.icon)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 30, height: 30)
+                            .padding(5)
+                            .background(viewState.selectedAppBundleID == app.bundleID ? Color.primary.opacity(0.2) : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .help(app.name)
+                    .accessibilityLabel(app.name)
+                    .accessibilityAddTraits(viewState.selectedAppBundleID == app.bundleID ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 28)
+        }
+        .scrollIndicators(.hidden)
+        .padding(.bottom, 10)
+    }
+
+    private func categoryLabel(_ filter: HistoryPanelTypeFilter) -> some View {
+        Label(filter.title, systemImage: filter.symbol)
+            .font(.system(size: 13, weight: .medium))
+            .frame(width: 100)
+            .frame(height: 38)
+            .foregroundStyle(viewState.selectedTypeFilter == filter && viewState.selectedAppBundleID == nil ? Color.primary : Color.secondary)
+            .background(viewState.selectedTypeFilter == filter && viewState.selectedAppBundleID == nil ? Color.primary.opacity(0.16) : Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+            .modifier(CategoryGlassEffect(isSelected: viewState.selectedTypeFilter == filter && viewState.selectedAppBundleID == nil))
+    }
+
+    private var appCategoryButton: some View {
+        Button {
+            viewState.selectedTypeFilter = .app
+            viewState.selectedAppBundleID = nil
+        } label: {
+            Label("App", systemImage: "app")
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: 100)
+                .frame(height: 38)
+                .foregroundStyle(viewState.selectedTypeFilter == .app && viewState.selectedAppBundleID == nil ? Color.primary : Color.secondary)
+                .background(viewState.selectedTypeFilter == .app && viewState.selectedAppBundleID == nil ? Color.primary.opacity(0.16) : Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+                .modifier(CategoryGlassEffect(isSelected: viewState.selectedTypeFilter == .app && viewState.selectedAppBundleID == nil))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var sourceApps: [(bundleID: String, name: String, icon: NSImage)] {
+        var apps: [String: (name: String, icon: NSImage)] = [:]
+        for row in store.rows where !row.sourceBundleID.isEmpty && apps[row.sourceBundleID] == nil {
+            apps[row.sourceBundleID] = (
+                row.sourceAppName.isEmpty ? row.sourceBundleID : row.sourceAppName,
+                HistoryPreviewCache.shared.sourceIcon(bundleID: row.sourceBundleID, fallbackDescription: row.sourceAppName)
+            )
+        }
+        return apps.map { (bundleID: $0.key, name: $0.value.name, icon: $0.value.icon) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     private func copyFailureMessage(for item: HistoryRow) -> String {
@@ -158,6 +195,19 @@ private struct PanelNoticeBanner: View {
             .padding(.vertical, 10)
             .background(.regularMaterial, in: Capsule())
             .overlay { Capsule().stroke(.primary.opacity(0.12), lineWidth: 1) }
+    }
+}
+
+private struct CategoryGlassEffect: ViewModifier {
+    let isSelected: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            content.glassEffect(isSelected ? .regular.tint(.white.opacity(0.12)) : .regular, in: .rect(cornerRadius: 10))
+        } else {
+            content
+        }
     }
 }
 
