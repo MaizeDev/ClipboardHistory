@@ -328,7 +328,9 @@ final class HistoryPanel: NSPanel {
         // 拖动由标题栏区域自己处理（见 isInDragRegion），不依赖窗口背景拖动。
         isMovableByWindowBackground = false
         isReleasedWhenClosed = false
-        hidesOnDeactivate = true
+        // 面板在 resignKey() 中自行收起。不要再让 AppKit 隐藏一次，
+        // 否则状态栏按钮切换时可能与自动失焦隐藏的时序冲突。
+        hidesOnDeactivate = false
         animationBehavior = .utilityWindow
         collectionBehavior = [
             .canJoinAllSpaces,
