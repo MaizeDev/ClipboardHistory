@@ -3,6 +3,8 @@
 //  ClipboardHistory
 //
 
+import Foundation
+
 enum HistoryPanelSection: String, CaseIterable, Identifiable, Equatable {
     case history
     case favorites
