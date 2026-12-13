@@ -29,6 +29,12 @@ struct HistoryPanelDetailPane: View {
     @State
     private var fileThumbnails: [String: NSImage] = [:]
 
+    @State
+    private var richTextPreview: RichTextPreviewContent?
+
+    @State
+    private var markdownPreviewMode: MarkdownPreviewMode = .rendered
+
     var body: some View {
         Group {
             if let item {
@@ -66,15 +72,39 @@ struct HistoryPanelDetailPane: View {
         .task(id: item.contentHash) {
             imageLoadFailed = false
             imageThumbnail = nil
+            richTextPreview = HistoryPreviewCache.shared.richTextPreview(
+                forKey: item.contentHash
+            )
+            markdownPreviewMode = .rendered
 
-            guard item.type == .image,
-                  store.cachedThumbnail(for: item) == nil else {
+            if item.type == .image, store.cachedThumbnail(for: item) == nil {
+                let image = await store.thumbnail(for: item)
+                imageThumbnail = image
+                imageLoadFailed = image == nil
                 return
             }
 
-            let image = await store.thumbnail(for: item)
-            imageThumbnail = image
-            imageLoadFailed = image == nil
+            guard item.type == .text || item.type == .rtf,
+                  richTextPreview == nil,
+                  let record = store.item(id: item.id) else {
+                return
+            }
+
+            let preview = await RichTextPreviewConverter.convert(
+                primaryType: record.type,
+                primaryData: record.contentData,
+                formats: record.formats
+            )
+
+            guard !Task.isCancelled, let preview else {
+                return
+            }
+
+            HistoryPreviewCache.shared.storeRichTextPreview(
+                preview,
+                forKey: item.contentHash
+            )
+            richTextPreview = preview
         }
     }
 
@@ -114,17 +144,7 @@ struct HistoryPanelDetailPane: View {
     private func contentPreview(_ item: HistoryRow) -> some View {
         switch item.type {
         case .text, .rtf:
-            let content = store.fullText(for: item) ?? "无法读取文字内容"
-            ScrollView {
-                Text(content)
-                    .font(previewFont(for: content, sourceApp: item.sourceAppName))
-                    .foregroundStyle(.primary)
-                    .lineSpacing(3)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-            }
-            .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
+            textPreview(item)
 
         case .image:
             imagePreview(item)
@@ -138,6 +158,34 @@ struct HistoryPanelDetailPane: View {
                 systemImage: "questionmark.square.dashed",
                 description: Text("仍可尝试复制这条剪贴板记录")
             )
+        }
+    }
+
+    @ViewBuilder
+    private func textPreview(_ item: HistoryRow) -> some View {
+        let content = store.fullText(for: item) ?? "无法读取文字内容"
+        let previewContent = String(content.prefix(RichTextPreviewConverter.maximumCharacters))
+
+        if let richTextPreview {
+            RichTextPreviewView(
+                attributedString: richTextPreview.attributedString
+            )
+            .background(Color(nsColor: richTextPreview.backgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        } else if MarkdownDetector.resemblesMarkdown(previewContent) {
+            MarkdownPreviewView(
+                source: previewContent,
+                mode: $markdownPreviewMode
+            )
+        } else {
+            RichTextPreviewView(
+                attributedString: plainPreviewText(
+                    previewContent,
+                    sourceApp: item.sourceAppName
+                )
+            )
+            .background(.primary.opacity(0.035))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
 
@@ -315,9 +363,12 @@ struct HistoryPanelDetailPane: View {
         }
     }
 
-    private func previewFont(for content: String, sourceApp: String) -> Font {
+    private func plainPreviewText(
+        _ content: String,
+        sourceApp: String
+    ) -> NSAttributedString {
         let appName = sourceApp.localizedLowercase
-        let firstLines = content.components(separatedBy: .newlines).prefix(12)
+        let firstLines = content.prefix(20_000).components(separatedBy: .newlines).prefix(12)
         let codeMarkers = ["func ", "class ", "struct ", "import ", "let ", "var "]
         let resemblesCode = appName.contains("xcode")
             || firstLines.contains { line in
@@ -325,8 +376,17 @@ struct HistoryPanelDetailPane: View {
                     || line.contains("{")
                     || line.contains("};")
             }
+        let font = resemblesCode
+            ? NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+            : NSFont.systemFont(ofSize: 13)
 
-        return .system(.body, design: resemblesCode ? .monospaced : .default)
+        return NSAttributedString(
+            string: content,
+            attributes: [
+                .font: font,
+                .foregroundColor: NSColor.labelColor
+            ]
+        )
     }
 }
 

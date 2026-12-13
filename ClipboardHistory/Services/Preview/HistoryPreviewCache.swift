@@ -20,6 +20,7 @@ final class HistoryPreviewCache {
     private let previewCache = NSCache<NSString, NSString>()
     private let fullTextCache = NSCache<NSString, NSString>()
     private let iconCache = NSCache<NSString, NSImage>()
+    private let richTextCache = NSCache<NSString, RichTextPreviewBox>()
 
     private init() {
         previewCache.countLimit = 500
@@ -28,6 +29,7 @@ final class HistoryPreviewCache {
         fullTextCache.totalCostLimit = 32 * 1024 * 1024
 
         iconCache.countLimit = 100
+        richTextCache.countLimit = 120
     }
 
     // MARK: - Text
@@ -78,6 +80,21 @@ final class HistoryPreviewCache {
         return text
     }
 
+
+    // MARK: - Rich text detail preview
+
+    func richTextPreview(forKey key: String) -> RichTextPreviewContent? {
+        richTextCache.object(forKey: key as NSString)?.content
+    }
+
+    func storeRichTextPreview(_ content: RichTextPreviewContent, forKey key: String) {
+        richTextCache.setObject(
+            RichTextPreviewBox(content: content),
+            forKey: key as NSString,
+            cost: content.attributedString.length * 8
+        )
+    }
+
     // MARK: - File icon
 
     /// 文件图标。文件卡片每次刷新都会绘制图标，
@@ -124,5 +141,14 @@ final class HistoryPreviewCache {
         iconCache.setObject(icon, forKey: key)
 
         return icon
+    }
+}
+
+
+private final class RichTextPreviewBox: NSObject {
+    let content: RichTextPreviewContent
+
+    init(content: RichTextPreviewContent) {
+        self.content = content
     }
 }
