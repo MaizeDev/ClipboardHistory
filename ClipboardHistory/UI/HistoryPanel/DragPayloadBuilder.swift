@@ -16,6 +16,7 @@ enum DragPayloadBuilder {
     static func build(
         item: HistoryItem,
         mode: ClipboardCopyMode,
+        mouseLocation: NSPoint,
         tempFileStore: DragTempFileStore? = nil
     ) -> DragPayload? {
         let tempFileStore = tempFileStore ?? .shared
@@ -59,16 +60,27 @@ enum DragPayloadBuilder {
             return nil
         }
 
+        let draggingFrame = draggingFrame(
+            imageSize: preview.size,
+            centeredAt: mouseLocation
+        )
+
         let draggingItems = pasteboardItems.map { pasteboardItem in
             let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
-            draggingItem.setDraggingFrame(
-                NSRect(origin: .zero, size: preview.size),
-                contents: preview
-            )
+            draggingItem.setDraggingFrame(draggingFrame, contents: preview)
             return draggingItem
         }
 
         return DragPayload(draggingItems: draggingItems)
+    }
+
+    static func draggingFrame(imageSize: NSSize, centeredAt point: NSPoint) -> NSRect {
+        NSRect(
+            x: point.x - imageSize.width / 2,
+            y: point.y - imageSize.height / 2,
+            width: imageSize.width,
+            height: imageSize.height
+        )
     }
 
     private static func cloneItems(from pasteboard: NSPasteboard) -> [NSPasteboardItem] {

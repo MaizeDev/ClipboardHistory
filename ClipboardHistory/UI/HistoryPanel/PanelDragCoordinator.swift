@@ -38,6 +38,7 @@ final class PanelDragCoordinator: NSObject, NSDraggingSource {
               let payload = DragPayloadBuilder.build(
                 item: item,
                 mode: preferences.defaultCopyMode,
+                mouseLocation: sourceView.convert(event.locationInWindow, from: nil),
                 tempFileStore: tempFileStore
               ) else {
             return false
