@@ -77,13 +77,18 @@ final class PanelRenderTests: XCTestCase {
         try check(panel, size, "detail")
         state.selectedTypeFilter = .app
         try check(panel, size, "apps")
-        let settings = SettingsView(preferences: prefs, onClearHistory: { _ in }, unprotectedItemCount: { 0 }, expiredItemCount: { _ in 0 })
-        try check(settings, CGSize(width: 800, height: 580), "prefs")
+        let navigation = SettingsNavigation()
+        let settings = SettingsView(preferences: prefs, onClearHistory: { _ in }, unprotectedItemCount: { 0 }, expiredItemCount: { _ in 0 }, navigation: navigation)
+        for page in SettingsPage.allCases {
+            navigation.page = page
+            try check(settings, CGSize(width: 800, height: 580), page.rawValue)
+            try check(settings, CGSize(width: 720, height: 480), "dark-" + page.rawValue)
+        }
     }
 
     private func check(_ view: some View, _ size: CGSize, _ name: String) throws {
-        let host = NSHostingView(rootView: view.environment(\.colorScheme, name == "apps" ? .dark : .light))
-        host.appearance = NSAppearance(named: name == "apps" ? .darkAqua : .aqua)
+        let host = NSHostingView(rootView: view.environment(\.colorScheme, name == "apps" || name.hasPrefix("dark-") ? .dark : .light))
+        host.appearance = NSAppearance(named: name == "apps" || name.hasPrefix("dark-") ? .darkAqua : .aqua)
         host.frame = CGRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host

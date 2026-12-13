@@ -49,62 +49,31 @@ struct SettingsView: View {
     @State
     private var pendingRetentionDeletionCount = 0
 
-    private enum Page: String, CaseIterable, Identifiable {
-        case general = "通用"
-        case appearance = "历史面板"
-        case history = "历史记录"
-        case files = "文件与截图"
-        case shortcuts = "快捷键"
-        case privacy = "隐私"
-
-        var id: Self { self }
-        var icon: (symbol: String, color: Color) {
-            switch self {
-            case .general: ("gearshape.fill", .gray)
-            case .appearance: ("rectangle.split.2x1", .indigo)
-            case .history: ("clock.arrow.circlepath", .orange)
-            case .files: ("folder.fill", .blue)
-            case .shortcuts: ("command", .purple)
-            case .privacy: ("hand.raised.fill", .teal)
-            }
-        }
-    }
-
-    @State private var page: Page = .general
+    @Bindable var navigation = SettingsNavigation()
 
     var body: some View {
-        NavigationSplitView {
-            List(Page.allCases, selection: $page) { entry in
-                Label {
-                    Text(entry.rawValue)
-                } icon: {
-                    Image(systemName: entry.icon.symbol)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 24, height: 24)
-                        .background(entry.icon.color, in: RoundedRectangle(cornerRadius: 6))
+        HStack(spacing: 0) {
+            SettingsSidebar(selection: $navigation.page)
+            Divider()
+            VStack(alignment: .leading, spacing: 0) {
+                Text(navigation.page.rawValue)
+                    .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 22).padding(.top, 19)
+                Form {
+                    switch navigation.page {
+                    case .general: generalSettings
+                    case .shortcuts: ShortcutSettingsView()
+                    case .history: historySettings
+                    case .cleanup: cleanupSettings
+                    case .files: fileSettings
+                    case .privacy: privacySettings
+                    }
                 }
-                .padding(.vertical, 3)
-                .tag(entry)
+                .id(navigation.page)
+                .formStyle(.grouped)
+                .toggleStyle(.switch)
+                .scrollContentBackground(.hidden)
             }
-            .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 165, ideal: 185, max: 220)
-        } detail: {
-            Form {
-                switch page {
-                case .general: generalSettings
-                case .appearance: appearanceSettings
-                case .history: historySettings
-                case .files: fileSettings
-                case .shortcuts: ShortcutSettingsView()
-                case .privacy: privacySettings
-                }
-            }
-            .id(page)
-            .formStyle(.grouped)
-            .toggleStyle(.switch)
-            .navigationTitle(page.rawValue)
-            .frame(minWidth: 490)
         }
         .frame(minWidth: 720, idealWidth: 800, minHeight: 480, idealHeight: 580)
         .alert(
@@ -224,18 +193,18 @@ struct SettingsView: View {
             }
         }
 
-        Section("复制与拖放") {
-            Picker("按 Enter 时", selection: $preferences.defaultCopyMode) {
+        Section {
+            Picker("默认复制方式", selection: $preferences.defaultCopyMode) {
                 ForEach(ClipboardCopyMode.allCases) { mode in
                     Text(mode.title).tag(mode)
                 }
             }
-            Toggle("拖出后自动关闭面板", isOn: $preferences.closePanelAfterDrag)
+            Toggle("成功拖出后关闭面板", isOn: $preferences.closePanelAfterDrag)
+        } header: { Text("复制与拖放") } footer: {
+            Text("按 Enter、双击或拖出时使用此方式。图片和文件始终按原样复制。")
         }
-    }
 
-    @ViewBuilder private var appearanceSettings: some View {
-        Section("外观") {
+        Section("面板外观") {
             Toggle(isOn: $preferences.useGlass) {
                 Text("液态玻璃")
                 Text("随系统切换深浅色。macOS 26 之前使用系统材质，减少透明度时使用实色。")
@@ -265,32 +234,44 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var fileSettings: some View {
-        Section {
-            Toggle(isOn: $preferences.inferPanelScreenshots) {
-                Text("推断面板截图来源")
-                Text("当截图工具未声明来源时，尝试将面板显示期间的图片归入本应用，而不是背后的窗口。")
+        Section("图片") {
+            Toggle(isOn: $preferences.showImagePaths) {
+                Text("显示图片原路径")
+                Text("关闭后隐藏路径和相关操作，已记录的路径仍会保留。")
             }
-            Toggle("显示图片原路径", isOn: $preferences.showImagePaths)
-            LabeledContent("截图文件夹") {
-                if let folder = preferences.screenshotFolder {
-                    Text(folder.path).lineLimit(1).truncationMode(.middle).help(folder.path)
-                    Button("取消关联", systemImage: "xmark.circle.fill") { preferences.screenshotFolder = nil }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless).help("停止匹配此文件夹")
-                } else {
-                    Text("未选择").foregroundStyle(.secondary)
-                }
-                Button("选择…") { chooseScreenshotFolder() }
-            }
-        } header: { Text("图片与截图") } footer: {
-            Text("只在新图片没有路径时，检查所选文件夹中同一时间保存的图片。仅关联内容唯一匹配的文件，不检查子文件夹，也不改变截图的保存位置。")
         }
         Section {
             Toggle(isOn: $preferences.keepFileCopies) {
-                Text("保留小文件副本")
-                Text("每次检查前 32 项，合计最多 5 MiB。仅限本地普通文件，不包括文件夹、符号链接和 iCloud 项目。")
+                Text("复制小文件时保存副本")
+                Text("原件移走或删除后，可再次复制已保存的文件。图片记录本身已包含图像。")
             }
-        } header: { Text("原件不可用时") } footer: {
-            Text("副本以明文保存在本机历史中。关闭只影响之后的复制，不会删除已有副本。图片记录本身已保存图像，无需开启此项。")
+        } header: { Text("文件") } footer: {
+            Text("每次仅尝试前 32 项，合计最多 5 MiB。限本地普通文件，跳过文件夹、符号链接和 iCloud 项目。副本以明文保存在本机，关闭后已有副本仍会保留。")
+        }
+        Section {
+            DisclosureGroup("高级截图选项") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("关联已保存的截图")
+                    Text("截图工具同时存盘和复制图片时，可选择保存目录，方便在访达中找到原图。仅复制图片时可留空。只匹配顶层内容唯一的文件，不改变保存位置。")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        if let folder = preferences.screenshotFolder {
+                            Text(folder.path).lineLimit(1).truncationMode(.middle).help(folder.path)
+                            Spacer()
+                            Button("取消关联") { preferences.screenshotFolder = nil }.fixedSize()
+                        } else {
+                            Text("未关联").foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        Button(preferences.screenshotFolder == nil ? "选择…" : "更换…") { chooseScreenshotFolder() }
+                            .fixedSize()
+                    }
+                }.padding(.vertical, 4)
+                Toggle(isOn: $preferences.inferPanelScreenshots) {
+                    Text("识别本应用的截图")
+                    Text("截图工具未声明来源时，尝试把面板截图归入本应用。仅影响来源 App 分类。")
+                }
+            }
         }
     }
 
@@ -320,7 +301,15 @@ struct SettingsView: View {
         } header: { Text("保留策略") } footer: {
             Text("固定和收藏的记录不计入上限，也不会被自动清理。历史记录以明文保存在这台 Mac 上。")
         }
-        Section("清理") {
+        Section {
+            LabeledContent("整理失效文件或清空历史") {
+                Button("前往清理") { navigation.page = .cleanup }
+            }
+        }
+    }
+
+    @ViewBuilder private var cleanupSettings: some View {
+        Section("清空全部历史") {
             LabeledContent("包括固定和收藏的记录") {
                 Button("清空全部历史…", role: .destructive) {
                     backupCountForClear = StoreBackup.backupCount()
@@ -331,17 +320,20 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var privacySettings: some View {
+        Section("记录状态") {
+            LabeledContent("剪贴板历史", value: preferences.isRecordingPaused ? "已暂停，下次启动恢复" : "正在记录")
+        }
         Section("自动保护") {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "lock.shield.fill")
                     .font(.title2)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(.secondary)
 
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("自动忽略密码和临时剪贴板内容")
+                    Text("过滤敏感和临时内容")
                         .fontWeight(.medium)
                     Text(
-                        "当密码管理器或其他应用把内容标记为机密、自动生成或临时时，ClipboardHistory 不会读取或保存它。"
+                        "跳过已知密码管理器和标记为机密、自动生成或临时的内容。普通文本中的密码可能无法识别。"
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -350,7 +342,7 @@ struct SettingsView: View {
                 Spacer()
 
                 Label("已开启", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(.secondary)
             }
         }
 
