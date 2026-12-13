@@ -28,7 +28,7 @@ final class HistoryFilesTests: XCTestCase {
         try FileManager.default.removeItem(at: url)
         let row = HistoryRow(item: restored)
         XCTAssertEqual(row.imageURL?.path, url.path)
-        XCTAssertEqual(HistoryFiles.missing(row.originalURLs), [0])
+        XCTAssertEqual(FileAvailability.inspect(row).missing, [0])
         XCTAssertTrue(PasteService(pasteboard: board).copy(item: restored, mode: .plainText))
         XCTAssertNotNil(NSImage(pasteboard: board))
     }
@@ -53,7 +53,7 @@ final class HistoryFilesTests: XCTestCase {
         XCTAssertEqual(HistoryRow(item: item).copiedFileIndices, [0, 1])
         let copies = HistoryFiles.pasteURLs(for: item, directory: root)
         XCTAssertEqual(try copies.map { try String(contentsOf: $0, encoding: .utf8) }, ["a.txt", "b.txt"])
-        XCTAssertEqual(HistoryFiles.missing(urls), [0, 1])
+        XCTAssertEqual(FileAvailability.inspect(HistoryRow(item: item)).missing, [0, 1])
     }
 
     func testMatchRequiresUniqueRecentImage() throws {

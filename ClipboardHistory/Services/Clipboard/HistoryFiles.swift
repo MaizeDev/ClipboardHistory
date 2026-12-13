@@ -73,8 +73,4 @@ enum HistoryFiles {
             try? fm.removeItem(at: folder)
         }
     }
-
-    nonisolated static func missing(_ urls: [URL]) -> Set<Int> {
-        Set(urls.indices.filter { !FileManager.default.fileExists(atPath: urls[$0].path) })
-    }
 }

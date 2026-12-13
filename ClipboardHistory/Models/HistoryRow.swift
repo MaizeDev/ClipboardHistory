@@ -32,7 +32,9 @@ struct HistoryRow: Identifiable, Equatable, Sendable {
     let fileURLs: [URL]
     let imageURL: URL?
     let copiedFileIndices: Set<Int>
-    var originalURLs: [URL] { imageURL.map { [$0] } ?? fileURLs }
+    let canBeInvalid: Bool
+    var isProtected: Bool { isPinned || isFavorite }
+    nonisolated var originalURLs: [URL] { imageURL.map { [$0] } ?? fileURLs }
 
     init(item: HistoryItem) {
         id = item.id
@@ -63,6 +65,9 @@ struct HistoryRow: Identifiable, Equatable, Sendable {
             previewKey = item.contentHash
         }
         fileURLs = item.fileURLs
+        // Never infer absence of a snapshot from failed decoding or a partial path payload.
+        canBeInvalid = item.type == .fileURL && item.formatsData == nil && !fileURLs.isEmpty
+            && FileURLPayload.encode(fileURLs) == item.contentData
     }
 
     /// 第一个文件。

@@ -12,7 +12,8 @@ struct HistoryPanelDetailPane: View {
     private var store
 
     @Environment(AppPreferences.self) private var preferences
-    @State private var missing: Set<Int> = []
+    @State private var status = FileAvailability()
+    private var missing: Set<Int> { status.missing }
 
     let item: HistoryRow?
     let referenceDate: Date
@@ -86,7 +87,7 @@ struct HistoryPanelDetailPane: View {
             actionBar(item)
                 .padding(.top, 12)
         }
-        .modifier(OriginalFileCheck(urls: item.originalURLs, date: referenceDate, missing: $missing))
+        .modifier(OriginalFileCheck(item: item, date: referenceDate, status: $status))
         .task(id: item.previewKey) {
             imageLoadFailed = false
             imageThumbnail = nil
@@ -254,7 +255,9 @@ struct HistoryPanelDetailPane: View {
 
                         Spacer(minLength: 0)
 
-                        if missing.contains(index) {
+                        if status.uncertain.contains(index) {
+                            Text(copies.contains(index) ? "可用副本" : "暂无法确认").font(.caption).foregroundStyle(.secondary)
+                        } else if missing.contains(index) {
                             Text(copies.contains(index) ? "仅副本" : "已失效").font(.caption)
                                 .foregroundStyle(.orange)
                                 .help("原件已移动、删除或暂时无法访问")

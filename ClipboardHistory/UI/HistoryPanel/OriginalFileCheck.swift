@@ -2,22 +2,22 @@ import SwiftUI
 
 struct OriginalFileCheck: ViewModifier {
     @Environment(HistoryPanelViewState.self) private var panel
-    let urls: [URL]
+    let item: HistoryRow
     let date: Date
-    @Binding var missing: Set<Int>
+    @Binding var status: FileAvailability
 
     private struct Key: Equatable {
-        let urls: [URL]
+        let item: HistoryRow
         let presentation: Int
         let date: Date
     }
 
     func body(content: Content) -> some View {
-        content.task(id: Key(urls: urls, presentation: panel.showCount, date: date)) {
-            guard !urls.isEmpty else { missing = []; return }
-            let result = await Task.detached(priority: .utility) { [urls] in HistoryFiles.missing(urls) }.value
+        content.task(id: Key(item: item, presentation: panel.showCount, date: date)) {
+            guard !item.originalURLs.isEmpty else { status = .init(); return }
+            let result = await FileInspector.check([item], timeout: 3)
             guard !Task.isCancelled else { return }
-            missing = result
+            status = result[item.id] ?? .init(uncertain: Set(item.originalURLs.indices))
         }
     }
 }

@@ -17,7 +17,8 @@ struct HistoryPanelListRow: View {
     let shortcutNumber: Int?
 
     @State private var isHovered = false
-    @State private var missing: Set<Int> = []
+    @State private var status = FileAvailability()
+    private var missing: Set<Int> { status.missing }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -76,7 +77,7 @@ struct HistoryPanelListRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title)，\(item.sourceAppName)，\(item.type.displayName)，\(summary)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .modifier(OriginalFileCheck(urls: item.originalURLs, date: referenceDate, missing: $missing))
+        .modifier(OriginalFileCheck(item: item, date: referenceDate, status: $status))
     }
 
     private var displayPath: String? {
@@ -120,11 +121,13 @@ struct HistoryPanelListRow: View {
             if !missing.isEmpty { return "原图已移走或删除 · 仍可复制" }
             return displayPath ?? "图片记录 · 选择以预览"
         case .fileURL:
+            if !status.uncertain.isEmpty { return "暂时无法确认 · 稍后重试" }
+            if status.isInvalid { return item.isProtected ? "文件已失效 · 受保护" : "文件已失效 · 无副本" }
             guard !missing.isEmpty else { return displayPath ?? "文件记录" }
             let count = item.fileURLs.count - missing.subtracting(item.copiedFileIndices).count
             let prefix = item.fileURLs.count == 1 ? "原件不可用" : "\(missing.count) 项原件不可用"
-            if count == 0 { return prefix + " · 无副本" }
-            return prefix + (count == item.fileURLs.count ? " · 仍可复制" : " · 可复制 \(count) 项")
+            if count == 0 { return "暂时无法确认" }
+            return prefix + (count == item.fileURLs.count ? " · 可用副本" : " · 可复制 \(count) 项")
         case .unknown: return "其他剪贴板内容"
         }
     }
