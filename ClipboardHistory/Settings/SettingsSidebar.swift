@@ -21,6 +21,18 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .about: "info.circle"
         }
     }
+
+    var iconColor: Color {
+        switch self {
+        case .general: .gray
+        case .shortcuts: .purple
+        case .history: .blue
+        case .cleanup: .orange
+        case .files: .cyan
+        case .privacy: .green
+        case .about: .indigo
+        }
+    }
 }
 
 @Observable @MainActor
@@ -51,23 +63,31 @@ struct SettingsSidebar: View {
             Text(title).font(.callout.weight(.medium)).foregroundStyle(.secondary)
                 .padding(.leading, 10).padding(.bottom, 4)
             ForEach(pages) { page in
+                let isSelected = selection == page
                 Button {
                     selection = page
                     focusedPage = page
                 } label: {
-                    HStack(spacing: 9) {
-                        Image(systemName: page.symbol).frame(width: 18)
-                        Text(page.rawValue).fontWeight(selection == page ? .medium : .regular)
+                    HStack(spacing: 7) {
+                        Image(systemName: page.symbol)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.white)
+                            .frame(width: 20, height: 20)
+                            .background(page.iconColor.gradient, in: .rect(cornerRadius: 5))
+                            .shadow(color: .black.opacity(0.18), radius: 1, y: 1)
+                        Text(page.rawValue)
+                            .fontWeight(isSelected ? .medium : .regular)
+                            .foregroundStyle(isSelected ? Color.white : Color.primary)
                     }
                     .padding(.horizontal, 10)
                     .frame(maxWidth: .infinity, minHeight: 33, alignment: .leading)
-                    .background(.primary.opacity(selection == page ? 0.09 : 0), in: .rect(cornerRadius: 7))
+                    .background(isSelected ? Color.blue : Color.clear, in: .rect(cornerRadius: 7))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .focused($focusedPage, equals: page)
                 .focusEffectDisabled()
-                .accessibilityAddTraits(selection == page ? .isSelected : [])
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
     }
