@@ -50,6 +50,7 @@ struct SettingsView: View {
     private var pendingRetentionDeletionCount = 0
 
     var cleanup: InvalidCleanup?
+    var access: RecordingAccess?
     @Bindable var navigation = SettingsNavigation()
 
     var body: some View {
@@ -255,6 +256,9 @@ struct SettingsView: View {
                         Button(preferences.screenshotFolder == nil ? "选择…" : "更换…") { chooseScreenshotFolder() }
                             .fixedSize()
                     }
+                    if let folder = preferences.screenshotFolder {
+                        FolderAccessHint(folder: folder)
+                    }
                 }.padding(.vertical, 4)
                 Toggle(isOn: $preferences.inferPanelScreenshots) {
                     Text("识别本应用的截图")
@@ -315,9 +319,7 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var privacySettings: some View {
-        Section("记录状态") {
-            LabeledContent("剪贴板历史", value: preferences.isRecordingPaused ? "已暂停，下次启动恢复" : "正在记录")
-        }
+        if let access { RecordingSettings(access: access, paused: preferences.isRecordingPaused) }
         Section("自动保护") {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "lock.shield.fill")
@@ -539,5 +541,28 @@ struct SettingsView: View {
                 path: applicationURL.path
             )
         )
+    }
+}
+
+private struct FolderAccessHint: View {
+    let folder: URL
+    @State private var inaccessible = false
+    @State private var refresh = 0
+
+    var body: some View {
+        Group {
+            if inaccessible {
+                Label("无法访问此本地文件夹，请重新选择。", systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else { Color.clear.frame(height: 0) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh += 1 }
+        .task(id: "\(folder.path):\(refresh)") {
+            let readable = await Task.detached(priority: .utility) { [folder] in
+                let info = try? folder.resourceValues(forKeys: [.volumeIsLocalKey, .isDirectoryKey])
+                return info?.volumeIsLocal == true && info?.isDirectory == true && access(folder.path, R_OK | X_OK) == 0
+            }.value
+            if !Task.isCancelled { inaccessible = !readable }
+        }
     }
 }

@@ -47,6 +47,7 @@ enum ModelContainerFactory {
         )
         let storeURL = configuration.url
 
+        RecordingAccess.bootstrap(defaults: .standard, storeExists: StoreBackup.storeExists(at: storeURL))
         backupBeforeSchemaChangeIfNeeded(storeURL: storeURL)
 
         do {

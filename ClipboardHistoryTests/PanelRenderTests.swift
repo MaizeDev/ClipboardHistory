@@ -80,8 +80,11 @@ final class PanelRenderTests: XCTestCase {
         state.filePrompt = FilePrompt(row: HistoryRow(item: file), uncertain: false)
         try check(panel, size, "dialog")
         state.prepareForNextPresentation()
+        let access = RecordingAccess(defaults: defaults)
+        let guide = RecordingGuide(access: access, privacy: {}, close: {})
+        try check(guide, NSHostingView(rootView: guide).fittingSize, "guide")
         let navigation = SettingsNavigation()
-        let settings = SettingsView(preferences: prefs, onClearHistory: { _ in }, unprotectedItemCount: { 0 }, expiredItemCount: { _ in 0 }, cleanup: cleanup, navigation: navigation)
+        let settings = SettingsView(preferences: prefs, onClearHistory: { _ in }, unprotectedItemCount: { 0 }, expiredItemCount: { _ in 0 }, cleanup: cleanup, access: access, navigation: navigation)
         for page in SettingsPage.allCases {
             navigation.page = page
             try check(settings, CGSize(width: 800, height: 580), page.rawValue)
@@ -99,6 +102,10 @@ final class PanelRenderTests: XCTestCase {
         XCTAssertEqual(host.bounds.size, size)
         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
+        if let directory = ProcessInfo.processInfo.environment["CH_RENDER_DIRECTORY"] {
+            let file = URL(fileURLWithPath: directory).appendingPathComponent(name + ".png")
+            try bitmap.representation(using: .png, properties: [:])?.write(to: file)
+        }
         XCTAssertGreaterThanOrEqual(bitmap.pixelsWide, Int(size.width))
     }
 }

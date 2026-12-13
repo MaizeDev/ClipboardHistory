@@ -9,9 +9,11 @@ import SwiftUI
 @MainActor
 final class SettingsWindowController {
 
+    private let navigation = SettingsNavigation()
     private let windowController: NSWindowController
 
     init(
+        access: RecordingAccess,
         cleanup: InvalidCleanup,
         preferences: AppPreferences,
         onClearHistory: @escaping (_ includeBackups: Bool) -> Void,
@@ -24,7 +26,9 @@ final class SettingsWindowController {
                 onClearHistory: onClearHistory,
                 unprotectedItemCount: unprotectedItemCount,
                 expiredItemCount: expiredItemCount,
-                cleanup: cleanup
+                cleanup: cleanup,
+                access: access,
+                navigation: navigation
             )
         )
 
@@ -41,7 +45,8 @@ final class SettingsWindowController {
         windowController = NSWindowController(window: window)
     }
 
-    func show() {
+    func show(page: SettingsPage? = nil) {
+        if let page { navigation.page = page }
         guard let window = windowController.window else {
             return
         }

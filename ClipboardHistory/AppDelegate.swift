@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let preferences = AppPreferences()
 
+    private var guide: GuideWindowController?
+    private var access: RecordingAccess?
     private var statusBarController: StatusBarController?
     private var historyManager: HistoryManager?
     private var clipboardMonitor: ClipboardMonitor?
@@ -28,7 +30,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ) {
         guard !ClipboardHistoryApp.isTestHost else { return }
         DragTempFileStore.shared.cleanupExpiredFiles()
-        HistoryFiles.cleanRecoveredFiles(changeCount: NSPasteboard.general.changeCount)
 
         let manager = HistoryManager(
             modelContainer: ClipboardHistoryApp.modelContainer,
@@ -48,16 +49,124 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             manager?.cleanupIfNeeded()
         }
 
+        historyManager = manager
+        let access = RecordingAccess(defaults: .standard)
+        self.access = access
+        access.onStart = { [weak self] in self?.startMonitoring() }
+        access.showGuide = { [weak self] in self?.guide?.show() }
+        let pasteService = PasteService()
+        let cleanup = InvalidCleanup(manager: manager, defaults: .standard)
+        cleanupSchedule = cleanup.schedule
+        cleanup.schedule.start(cleanup)
+        let panel = HistoryPanel(
+            cleanup: cleanup,
+            store: manager.store,
+            preferences: preferences,
+            onDelete: { [weak manager] row in
+                manager?.delete(id: row.id)
+            },
+            onRestore: { [weak manager] snapshot in
+                manager?.restore(snapshot: snapshot) ?? false
+            },
+            onTogglePin: { [weak manager] row in
+                manager?.togglePinned(id: row.id)
+            },
+            onToggleFavorite: { [weak manager] row in
+                manager?.toggleFavorite(id: row.id)
+            },
+            onChoose: { [weak manager, weak self] row, mode in
+                guard let item = manager?.store.item(id: row.id),
+                      pasteService.copy(item: item, mode: mode) else {
+                    return false
+                }
+
+                self?.clipboardMonitor?.markCurrentChangeAsSelfWrite()
+                return true
+            }
+        )
+        historyPanel = panel
+        hotKeyManager = HotKeyManager(
+            onTogglePanel: { [weak panel] in
+                panel?.toggle()
+            }
+        )
+
+        let settingsController = SettingsWindowController(
+            access: access,
+            cleanup: cleanup,
+            preferences: preferences,
+            onClearHistory: { [weak self] includeBackups in
+                self?.clearHistory(includingBackups: includeBackups)
+            },
+            unprotectedItemCount: { [weak self] in
+                self?.unprotectedItemCount() ?? 0
+            },
+            expiredItemCount: { [weak self] days in
+                self?.expiredItemCount(olderThanDays: days) ?? 0
+            }
+        )
+        settingsWindowController = settingsController
+
+        guide = GuideWindowController(access: access) { [weak settingsController] in
+            settingsController?.show(page: .privacy)
+        }
+        statusBarController = StatusBarController(
+            access: access,
+            isRecordingPaused: { [weak self] in
+                self?.preferences.isRecordingPaused ?? false
+            },
+            onToggleRecordingPaused: { [weak self] in
+                self?.preferences.isRecordingPaused.toggle()
+            },
+            onTogglePanel: { [weak panel] in
+                panel?.toggle()
+            },
+            onOpenSettings: { [weak self] in
+                self?.openSettings()
+            }
+        )
+
+        if access.state == .started {
+            startMonitoring()
+        } else if access.state == .firstLaunch {
+            access.deferStart()
+            guide?.show()
+        }
+
+        // 启动时清理一次过期和超限的记录，之后每小时检查一次。
+        manager.cleanupIfNeeded()
+
+        retentionTimer = Timer.scheduledTimer(
+            withTimeInterval: 60 * 60,
+            repeats: true
+        ) { [weak manager, weak access] _ in
+            MainActor.assumeIsolated {
+                manager?.cleanupIfNeeded()
+                DragTempFileStore.shared.cleanupExpiredFiles()
+                if access?.state == .started { HistoryFiles.cleanRecoveredFiles(changeCount: NSPasteboard.general.changeCount) }
+            }
+        }
+
+        // 数据库出过问题（打不开、被迫新建）时，启动完成后告诉用户。
+        if let issue = ModelContainerFactory.outcome.issue {
+            presentPersistenceIssue(issue)
+        } else if !manager.initialLoadSucceeded {
+            presentHistoryReadFailure()
+        }
+    }
+
+    private func startMonitoring() {
+        guard clipboardMonitor == nil, let manager = historyManager, access?.state == .started else { return }
+        HistoryFiles.cleanRecoveredFiles(changeCount: NSPasteboard.general.changeCount)
         let monitor = ClipboardMonitor(
             shouldIgnoreSourceApplication: { [weak self] sourceBundleID in
                 self?.preferences.shouldIgnore(sourceBundleID: sourceBundleID)
                     ?? false
             },
             isRecordingPaused: { [weak self] in
-                self?.preferences.isRecordingPaused ?? false
+                self?.preferences.isRecordingPaused != false || NSPasteboard.general.accessBehavior == .alwaysDeny
             }
         )
-        let pasteService = PasteService()
 
         monitor.onCapture = { [weak manager, weak self] capture in
             guard let manager else {
@@ -86,100 +195,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        historyManager = manager
         clipboardMonitor = monitor
 
-        let cleanup = InvalidCleanup(manager: manager, defaults: .standard)
-        cleanupSchedule = cleanup.schedule
-        cleanup.schedule.start(cleanup)
-        let panel = HistoryPanel(
-            cleanup: cleanup,
-            store: manager.store,
-            preferences: preferences,
-            onDelete: { [weak manager] row in
-                manager?.delete(id: row.id)
-            },
-            onRestore: { [weak manager] snapshot in
-                manager?.restore(snapshot: snapshot) ?? false
-            },
-            onTogglePin: { [weak manager] row in
-                manager?.togglePinned(id: row.id)
-            },
-            onToggleFavorite: { [weak manager] row in
-                manager?.toggleFavorite(id: row.id)
-            },
-            onChoose: { [weak manager, weak monitor] row, mode in
-                guard let item = manager?.store.item(id: row.id),
-                      pasteService.copy(item: item, mode: mode) else {
-                    return false
-                }
-
-                monitor?.markCurrentChangeAsSelfWrite()
-                return true
-            }
-        )
-        historyPanel = panel
-        monitor.panelCaptureContext = { [weak panel, weak preferences] in
+        monitor.panelCaptureContext = { [weak panel = historyPanel, weak preferences] in
             preferences?.inferPanelScreenshots == true && panel?.mayBeScreenshotSource == true
         }
-        hotKeyManager = HotKeyManager(
-            onTogglePanel: { [weak panel] in
-                panel?.toggle()
-            }
-        )
-
-        let settingsController = SettingsWindowController(
-            cleanup: cleanup,
-            preferences: preferences,
-            onClearHistory: { [weak self] includeBackups in
-                self?.clearHistory(includingBackups: includeBackups)
-            },
-            unprotectedItemCount: { [weak self] in
-                self?.unprotectedItemCount() ?? 0
-            },
-            expiredItemCount: { [weak self] days in
-                self?.expiredItemCount(olderThanDays: days) ?? 0
-            }
-        )
-        settingsWindowController = settingsController
-
-        statusBarController = StatusBarController(
-            isRecordingPaused: { [weak self] in
-                self?.preferences.isRecordingPaused ?? false
-            },
-            onToggleRecordingPaused: { [weak self] in
-                self?.preferences.isRecordingPaused.toggle()
-            },
-            onTogglePanel: { [weak panel] in
-                panel?.toggle()
-            },
-            onOpenSettings: { [weak self] in
-                self?.openSettings()
-            }
-        )
-
         monitor.start()
-
-        // 启动时清理一次过期和超限的记录，之后每小时检查一次。
-        manager.cleanupIfNeeded()
-
-        retentionTimer = Timer.scheduledTimer(
-            withTimeInterval: 60 * 60,
-            repeats: true
-        ) { [weak manager] _ in
-            MainActor.assumeIsolated {
-                manager?.cleanupIfNeeded()
-                DragTempFileStore.shared.cleanupExpiredFiles()
-                HistoryFiles.cleanRecoveredFiles(changeCount: NSPasteboard.general.changeCount)
-            }
-        }
-
-        // 数据库出过问题（打不开、被迫新建）时，启动完成后告诉用户。
-        if let issue = ModelContainerFactory.outcome.issue {
-            presentPersistenceIssue(issue)
-        } else if !manager.initialLoadSucceeded {
-            presentHistoryReadFailure()
-        }
+        statusBarController?.refreshAppearance()
     }
 
     private func matchScreenshot(_ capture: ClipboardCapture, id: UUID) {

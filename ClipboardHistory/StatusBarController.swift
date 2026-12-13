@@ -10,6 +10,7 @@ import AppKit
 @MainActor
 final class StatusBarController: NSObject {
 
+    private let access: RecordingAccess
     private let statusItem: NSStatusItem
     private let contextMenu = NSMenu()
     private let pauseMenuItem = NSMenuItem()
@@ -19,11 +20,13 @@ final class StatusBarController: NSObject {
     private let onOpenSettings: () -> Void
 
     init(
+        access: RecordingAccess,
         isRecordingPaused: @escaping () -> Bool,
         onToggleRecordingPaused: @escaping () -> Void,
         onTogglePanel: @escaping () -> Void,
         onOpenSettings: @escaping () -> Void
     ) {
+        self.access = access
         self.statusItem = NSStatusBar.system.statusItem(
             withLength: NSStatusItem.variableLength
         )
@@ -83,15 +86,18 @@ final class StatusBarController: NSObject {
         contextMenu.addItem(pauseMenuItem)
         contextMenu.addItem(.separator())
         contextMenu.addItem(settingsItem)
+        let guide = NSMenuItem(title: "使用引导…", action: #selector(openGuide), keyEquivalent: "")
+        guide.target = self
+        contextMenu.addItem(guide)
         contextMenu.addItem(.separator())
         contextMenu.addItem(quitItem)
     }
 
     /// 根据是否暂停记录，更新菜单栏图标和菜单项标题。
-    private func refreshAppearance() {
-        let isPaused = isRecordingPaused()
+    func refreshAppearance() {
+        let isPaused = isRecordingPaused() || access.state != .started
 
-        pauseMenuItem.title = isPaused ? "恢复记录" : "暂停记录"
+        pauseMenuItem.title = access.state != .started ? "开始记录…" : (isPaused ? "恢复记录" : "暂停记录")
 
         guard let button = statusItem.button else {
             return
@@ -153,9 +159,12 @@ final class StatusBarController: NSObject {
 
     @objc
     private func toggleRecordingPaused() {
+        guard access.state == .started else { openGuide(); return }
         onToggleRecordingPaused()
         refreshAppearance()
     }
+
+    @objc private func openGuide() { access.showGuide() }
 
     @objc
     private func openSettings() {

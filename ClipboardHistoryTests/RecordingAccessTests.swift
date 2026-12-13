@@ -1,0 +1,57 @@
+import AppKit
+import XCTest
+@testable import ClipboardHistory
+
+@MainActor
+final class RecordingAccessTests: XCTestCase {
+    func testFirstLaunchDeferralDoesNotBecomeUpgrade() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        RecordingAccess.bootstrap(defaults: defaults, storeExists: false)
+        let first = RecordingAccess(defaults: defaults)
+        XCTAssertEqual(first.state, .firstLaunch)
+        first.deferStart()
+        defaults.set(2, forKey: "storeSchemaVersion")
+        RecordingAccess.bootstrap(defaults: defaults, storeExists: true)
+        let next = RecordingAccess(defaults: defaults)
+        XCTAssertEqual(next.state, .deferred)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let monitor = ClipboardMonitor(pasteboard: board)
+        var captures = 0
+        monitor.onCapture = { _ in captures += 1 }
+        next.onStart = { monitor.start() }
+        board.clearContents()
+        board.setString("before", forType: .string)
+        XCTAssertFalse(monitor.isRunning)
+        next.start()
+        defer { monitor.stop() }
+        monitor.checkPasteboard()
+        XCTAssertEqual(captures, 0)
+        XCTAssertTrue(monitor.isRunning)
+        XCTAssertEqual(RecordingAccess(defaults: defaults).state, .started)
+        XCTAssertEqual(next.status(paused: true), "已暂停，下次启动恢复")
+    }
+
+    func testUpgradeAndAccessPolicies() throws {
+        for existing in [true, false] {
+            let name = UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+            defer { defaults.removePersistentDomain(forName: name) }
+            if !existing { defaults.set(2, forKey: "storeSchemaVersion") }
+            RecordingAccess.bootstrap(defaults: defaults, storeExists: existing)
+            let access = RecordingAccess(defaults: defaults)
+            XCTAssertEqual(access.state, .started)
+            access.refresh(.default)
+            XCTAssertEqual(access.policyTitle, "系统默认")
+            access.refresh(.ask)
+            XCTAssertEqual(access.policyTitle, "访问时询问")
+            access.refresh(.alwaysDeny)
+            XCTAssertEqual(access.status(paused: false), "系统已阻止后台记录")
+            access.refresh(.alwaysAllow)
+            XCTAssertEqual(access.policyTitle, "始终允许")
+            XCTAssertEqual(access.status(paused: false), "记录已开启")
+        }
+    }
+}
