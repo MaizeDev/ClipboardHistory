@@ -1,0 +1,23 @@
+将 {{APP}}.app 拖到 Applications（应用程序）文件夹。
+
+正常情况下，双击“应用程序”中的 {{APP}} 即可启动。
+
+本版本是开源项目构建的 ad-hoc 签名版本，未使用 Developer ID 签名或 Apple 公证。若 macOS 提示无法检查 App 是否包含恶意软件，请先确认你下载的是项目官方 GitHub Release，并核对 Release 页面公布的 DMG SHA-256。只有确认来源可信且愿意承担风险时，才继续：
+
+1. 尝试打开 App 后，打开“系统设置”→“隐私与安全性”。
+2. 在“安全性”部分找到针对 {{APP}} 的“仍要打开”选项，并确认。
+3. 在再次出现的提示中点“打开”。macOS 会记住这个针对该 App 的选择。
+
+不要关闭 Gatekeeper，也不要对来源不可信的 App 绕过系统提醒。若仍无法启动，请在项目 Issues 报告 macOS 版本和提示内容。
+
+Drag {{APP}}.app to the Applications folder.
+
+Normally, double-click {{APP}} in Applications to launch it.
+
+This open-source build is ad-hoc signed and is not signed with a Developer ID certificate or notarized by Apple. If macOS says it cannot check the app for malicious software, first confirm that you downloaded it from the project's official GitHub Release and verify the DMG SHA-256 shown on the Release page. Continue only if you trust the source and accept the risk:
+
+1. Try to open the app, then open System Settings > Privacy & Security.
+2. In the Security section, find the Open Anyway option for {{APP}} and confirm.
+3. When the warning appears again, click Open. macOS will remember this choice for the app.
+
+Do not disable Gatekeeper or override warnings for apps from untrusted sources. If the app still will not launch, report your macOS version and the warning in the project Issues.

@@ -13,7 +13,7 @@ A lightweight, open-source clipboard history app for macOS that keeps all data o
 3. Open the DMG and drag `ClipboardHistory` into Applications.
 4. Launch the app. Its icon will appear in the menu bar.
 
-If a release is marked as an "unnotarized test build," macOS may show a security warning. Public production releases should be signed with a Developer ID certificate and notarized by Apple.
+This open-source release is ad-hoc signed and is not notarized. macOS may block an app downloaded from the Internet. If that happens, first verify the DMG SHA-256 shown on the Release page. If you trust the official build, the [installation guide](docs/INSTALL-GUIDE.txt) explains how to approve this app through Privacy & Security without disabling Gatekeeper. Do not do this for files from an untrusted source.
 
 ## Usage
 

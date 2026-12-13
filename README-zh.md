@@ -13,7 +13,7 @@
 3. 打开 DMG，把 `ClipboardHistory` 拖到“应用程序”。
 4. 第一次启动后，应用图标会出现在菜单栏。
 
-如果 Release 标记为“未公证测试版”，macOS 可能显示安全提醒。公开发布的正式版应使用 Developer ID 签名并完成 Apple 公证。
+本开源版本使用 ad-hoc 签名，未经过 Apple 公证。macOS 可能会阻止从互联网下载的 App。如果遇到这种情况，请先核对 Release 页面公布的 DMG SHA-256；确认这是你信任的官方构建后，可按[安装说明](docs/INSTALL-GUIDE.txt)在“隐私与安全性”中单独批准此 App，无需关闭 Gatekeeper。不要对来源不可信的文件这样操作。
 
 ## 使用
 
