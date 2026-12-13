@@ -83,19 +83,22 @@ Run the lightweight logic tests (no Xcode test target required; covers file payl
 
 ## Packaging a DMG
 
-The project includes a reusable packaging script:
+DMG creation is handled by the separately installed `dmgkit`; see its README in the dmgkit project. Set the release version, build the Release app, then package it:
 
 ```bash
-./scripts/package_dmg.sh 1.2.0
+VERSION=1.2.1
+xcodebuild -project ClipboardHistory.xcodeproj \
+  -scheme ClipboardHistory \
+  -configuration Release \
+  -destination 'platform=macOS' \
+  -derivedDataPath build/ReleaseDerivedData \
+  MARKETING_VERSION="$VERSION" \
+  CURRENT_PROJECT_VERSION=5 \
+  build
+make-dmg build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app -v "$VERSION" -o dist
 ```
 
-Without a Developer ID certificate, the script creates an ad-hoc signed DMG suitable only for local testing. For production signing and notarization instructions, see [docs/RELEASING.md](docs/RELEASING.md).
-
-The DMG installer window is fully standardized by [scripts/dmg_layout.conf](scripts/dmg_layout.conf): the background image has the same logical size as the window content area (700 × 504 pt), the window is centered on screen, and there are no white edges or scrollbars. After packaging, verify the real Finder window layout with:
-
-```bash
-./scripts/verify_dmg.sh dist/ClipboardHistory-v1.2.0.dmg
-```
+`make-dmg` reads the app name and version from its arguments/Info.plist, creates the DMG, and verifies its disk-image checksum. This packaging step does not sign or notarize the app. Ad-hoc builds are suitable only for local testing; public production releases should be signed with a Developer ID certificate and notarized by Apple. See [docs/RELEASING.md](docs/RELEASING.md) and the dmgkit project README.
 
 ## License
 
