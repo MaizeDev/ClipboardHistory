@@ -15,20 +15,18 @@ A lightweight, open-source clipboard history app for macOS that keeps all data o
 
 This open-source release is ad-hoc signed and is not notarized. macOS may block an app downloaded from the Internet. If that happens, first verify the DMG SHA-256 shown on the Release page. If you trust the official build, the [installation guide](docs/INSTALL-GUIDE.txt) explains how to approve this app through Privacy & Security without disabling Gatekeeper. Do not do this for files from an untrusted source.
 
-## Usage
+## Start recording
 
-- Copy text, rich text, images, or files as usual. They are automatically added to your local history.
-- Press `⇧⌘C` to show or hide the history panel. You can also pause recording from the menu bar menu.
-- Enter a keyword to search content, filenames, or source applications. Searching a long history no longer blocks the UI.
-- Click to preview, double-click to copy and close, or drag a record from anywhere in its row. Right-click for copy, pin, favorite and delete actions. The preview button overrides your preference until the panel closes.
-- Choose **App** to search source apps by name. Click an icon or press Enter to browse that app’s records. Use Back or Esc to return to the grid.
-- **Preferences → 通用与面板**: choose automatic, always-on or hidden previews or turn off glass. The panel follows the system appearance, uses native Liquid Glass on macOS 26+, uses native window presentation, and respects accessibility settings.
-- Lists, the App grid and text and file previews follow macOS scrollbar settings.
-- **Preferences → 文件与截图**: hover to see a full image path, copy it, or reveal the original in Finder. If a capture tool supplies only image data, optionally select its save folder. Only new images with a unique recent content match are linked. Folder matching is off by default and source attribution is best-effort.
-- Image records remain copyable and draggable after the original disappears. Other files are path-only by default. Optional unencrypted copies cover eligible local files (first 32 entries, 5 MiB total per capture). Missing files without copies are skipped; if none are available, the current clipboard stays intact.
-- After deleting an item, use the Undo button or `⌘Z` within 5 seconds to restore it.
-- Preferences let you set the history limit, automatic deletion period, and whether clearing history also deletes database backups.
-- Very large screenshots are downscaled and re-encoded instead of being dropped silently.
+On first launch, review the privacy settings or choose **开始记录** (Start Recording). Choosing **稍后开始** (Later) or closing the guide keeps recording off across restarts. To start later, right-click the menu bar icon, choose **开始记录…** and confirm in the guide. Existing installations continue recording after an upgrade.
+
+Once enabled, recording saves text, rich text, images and file paths on this Mac without additional encryption. Pausing from the menu lasts until you resume or restart. **Preferences → 隐私与权限** shows recording status separately from the system clipboard policy. System Default does not guarantee access. If the policy is Always Deny, search for clipboard access in System Settings to change it.
+
+## Using the panel
+
+- Click the menu bar icon or press `⇧⌘C` to toggle the panel. It uses native macOS window behavior. Lists, the App grid and previews follow system scrollbar settings.
+- Search by content, filename or source app. Choose **App**, search for an app and click its icon or press Enter to browse its records. Use Back or Esc to return to the grid.
+- Click to preview, double-click to copy and close, or drag an item out. Right-click to copy, pin, favorite or delete. The preview button overrides your preference until the panel closes.
+- Undo a single deletion within 5 seconds using Undo or `⌘Z`. Batch cleanup, automatic cleanup and clearing all history cannot be undone.
 
 | Key | Action |
 | --- | --- |
@@ -42,7 +40,32 @@ This open-source release is ad-hoc signed and is not notarized. macOS may block 
 | `⌘Z` | Undo deletion |
 | `Esc` | Clear search, return to the App grid if applicable, then close the panel |
 
-Click the menu bar icon and choose **偏好设置…** (Preferences) to view all shortcuts and customize the panel, pin, favorite, and alternative-copy shortcuts. You can also change the default text copy mode, history limit, retention period, launch-at-login behavior, and privacy rules.
+## Preferences
+
+Right-click the menu bar icon and choose **偏好设置…** (Preferences).
+
+| Page | Controls |
+| --- | --- |
+| 通用与面板 · General & Panel | Launch at login, default copy mode, closing after a drag, glass and previews |
+| 快捷键 · Shortcuts | Customize panel, pin, favorite and alternative-copy shortcuts, see key bindings or restore defaults |
+| 历史记录 · History | Limit ordinary records by count or age since capture |
+| 清理 · Cleanup | Check missing files, schedule daily cleanup or clear history and optionally delete backups |
+| 文件与图片 · Files & Images | Show image paths, save small file copies, link a screenshot folder and identify screenshot sources |
+| 隐私与权限 · Privacy & Permissions | Check recording and system access, ignore apps or reopen the guide |
+
+### Can I copy an item after the original moves?
+
+Image records contain the image itself, so you can still copy or drag them out. Very large screenshots are compressed. If your capture tool both saves and copies images, you can link its folder under **文件与图片 → 高级截图选项**. New images are linked only when their contents uniquely match a recent file at the top level of that folder. Screenshot source inference only affects app grouping.
+
+Other files are stored as paths by default. Turn on **复制小文件时保存副本** to save unencrypted copies of eligible local files among the first 32 items, up to 5 MiB per capture. Multi-file copies skip unavailable items. If none are available, the current clipboard stays intact.
+
+### Cleaning up missing files
+
+Click a missing file record to review it and remove just that item. Esc cancels the prompt. Arrow-key navigation does not trigger it. Use **清理** to recheck the entire history and confirm a batch. Only ordinary file records with all originals confirmed missing and no stored copies qualify. Cleanup skips images, partly available groups, pins, favorites and uncertain cases such as offline volumes or insufficient permissions. It rechecks before removal and leaves original files and the current clipboard untouched.
+
+Automatic cleanup is off by default. Choose 1, 7, 30 or 90 days and a daily check time (09:00 by default). The clock starts when loss is first confirmed and resets if a check finds the file restored or its status uncertain. No checks run while the app is closed. Launching or waking catches up at most once. History count and age limits apply independently and can remove ordinary records sooner.
+
+**Clear All History** also removes pins and favorites. If database backups exist, you can choose to delete them in the confirmation dialog.
 
 ## Privacy
 
@@ -75,6 +98,8 @@ xcodebuild \
   CODE_SIGNING_ALLOWED=NO \
   build
 ```
+
+Run `./Tests/run_logic_tests.sh` from the project root for standalone logic checks. They use an in-memory database and require no Xcode test target.
 
 ## Packaging a DMG
 
