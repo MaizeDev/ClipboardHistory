@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(
         _ notification: Notification
     ) {
+        guard !ClipboardHistoryApp.isTestHost else { return }
         DragTempFileStore.shared.cleanupExpiredFiles()
         HistoryFiles.cleanRecoveredFiles(changeCount: NSPasteboard.general.changeCount)
 

@@ -14,10 +14,17 @@ struct ClipboardHistoryApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self)
     private var appDelegate
 
+    static let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        || NSClassFromString("XCTestCase") != nil
+
     /// 数据库容器由 `ModelContainerFactory` 创建。
     /// 数据库打不开时，它会先备份再恢复，而不是让 App 直接崩溃。
-    static let modelContainer: ModelContainer =
-        ModelContainerFactory.outcome.container
+    static let modelContainer: ModelContainer = {
+        if isTestHost {
+            return try! ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        }
+        return ModelContainerFactory.outcome.container
+    }()
 
     var body: some Scene {
         // 应用没有主窗口，偏好设置由 AppDelegate 里的
