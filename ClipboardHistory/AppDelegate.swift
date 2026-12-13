@@ -298,8 +298,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 清空全部历史。`includingBackups` 为 true 时一并删除数据库备份。
     func clearHistory(includingBackups: Bool) {
+        guard historyManager?.deleteAll() == true else {
+            showClearFailure("无法清空历史，未删除数据库备份。请检查磁盘空间后重试。")
+            return
+        }
         historyPanel?.clearUndoHistory()
-        historyManager?.deleteAll()
 
         guard includingBackups else {
             return
@@ -308,14 +311,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             try StoreBackup.deleteAllBackups()
         } catch {
-            Logger(
-                subsystem: Bundle.main.bundleIdentifier ?? "ClipboardHistory",
-                category: "AppDelegate"
-            )
-            .error(
-                "删除数据库备份失败：\(error.localizedDescription, privacy: .public)"
-            )
+            showClearFailure("历史已清空，但部分数据库备份未能删除。")
         }
+    }
+
+    private func showClearFailure(_ message: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = message
+        alert.runModal()
     }
 
     /// 既没固定也没收藏、并且早于“保留 N 天”分界时间的记录数量。

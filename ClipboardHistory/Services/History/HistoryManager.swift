@@ -208,7 +208,9 @@ final class HistoryManager {
         }
     }
 
-    func deleteAll() {
+    @discardableResult
+    func deleteAll() -> Bool {
+        guard initialLoadSucceeded else { return false }
         do {
             let items = try modelContext.fetch(
                 FetchDescriptor<HistoryItem>()
@@ -220,11 +222,13 @@ final class HistoryManager {
 
             try modelContext.save()
             store.removeAll()
+            return true
         } catch {
             historyLogger.error(
                 "清空剪贴板历史失败：\(error.localizedDescription, privacy: .public)"
             )
             modelContext.rollback()
+            return false
         }
     }
 
@@ -371,6 +375,7 @@ final class HistoryManager {
 
     /// 清理多余和过期的普通记录（固定和收藏的永远不会被清理）。
     func cleanupIfNeeded() {
+        guard initialLoadSucceeded else { return }
         removeExpiredItems()
         removeItemsOverLimit()
     }
