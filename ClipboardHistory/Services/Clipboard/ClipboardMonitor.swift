@@ -545,6 +545,15 @@ final class ClipboardMonitor {
             .map { ($0 as NSURL).filePathURL ?? $0 }
             .filter(\.isFileURL)
 
+        // Finder copies image files as file URLs (often alongside a TIFF
+        // thumbnail/icon representation). Prefer the image file's real bytes
+        // so screenshots and images copied from the desktop enter the image
+        // category and can be previewed at full resolution.
+        if fileURLs.count == 1,
+           let imageData = ClipboardImageFile.imageData(from: fileURLs[0]) {
+            return (.image, imageData)
+        }
+
         guard let data = FileURLPayload.encode(fileURLs) else {
             return nil
         }

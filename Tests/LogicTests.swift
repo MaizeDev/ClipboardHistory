@@ -45,6 +45,7 @@ struct LogicTests {
 
     static func main() throws {
         testFileURLPayload()
+        testClipboardImageFile()
         testStoredFormats()
         try testHistorySearch()
         try testHistoryManager()
@@ -127,6 +128,40 @@ struct LogicTests {
             formats,
             "附加格式解码往返一致"
         )
+    }
+
+    // MARK: - Finder 图片文件识别
+
+    private static func testClipboardImageFile() {
+        // 1×1 PNG fixture: Finder file-URL copies should resolve to actual image bytes.
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pWQAAAAASUVORK5CYII=")!
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClipboardHistoryImageTest-\(UUID().uuidString)")
+        let imageURL = directory.appendingPathComponent("copied.png")
+        let textURL = directory.appendingPathComponent("copied.txt")
+
+        do {
+            try FileManager.default.createDirectory(
+                at: directory,
+                withIntermediateDirectories: true
+            )
+            try png.write(to: imageURL)
+            try Data("not an image".utf8).write(to: textURL)
+
+            expectEqual(
+                ClipboardImageFile.imageData(from: imageURL),
+                png,
+                "Finder 复制的图片文件应读取为图片数据"
+            )
+            expect(
+                ClipboardImageFile.imageData(from: textURL) == nil,
+                "Finder 复制的普通文件不应识别为图片"
+            )
+        } catch {
+            expect(false, "Finder 图片文件测试夹具应可创建：\(error)")
+        }
+
+        try? FileManager.default.removeItem(at: directory)
     }
 
     // MARK: - 搜索
