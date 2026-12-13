@@ -13,9 +13,14 @@ struct HistoryPanelListRow: View {
 
     let item: HistoryRow
     let isSelected: Bool
-    let isHovered: Bool
     let referenceDate: Date
     let shortcutNumber: Int?
+    let onSelect: () -> Void
+    let onDoubleClick: () -> Void
+    let onBeginDrag: (HistoryRow, NSEvent, NSView) -> Bool
+
+    // 悬停只刷新当前行，避免鼠标移动时重新执行整个列表的链接筛选。
+    @State private var isHovered = false
 
     @State private var status = FileAvailability()
     private var missing: Set<Int> { status.missing }
@@ -73,6 +78,16 @@ struct HistoryPanelListRow: View {
         }
         .contentShape(Rectangle())
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
+        .overlay {
+            RowDragSourceView(
+                item: item,
+                onHover: { isHovered = $0 },
+                onSelect: onSelect,
+                onDoubleClick: onDoubleClick,
+                onBeginDrag: onBeginDrag
+            )
+        }
+        .onDisappear { isHovered = false }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title)，\(item.sourceAppName)，\(item.type.displayName)，\(summary)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
