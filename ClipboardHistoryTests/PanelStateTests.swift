@@ -13,6 +13,25 @@ final class PanelStateTests: XCTestCase {
         XCTAssertNil(HistoryPanelPlacement.notchOrigin(screen: screen, topInset: 0, left: nil, right: nil, panelSize: size))
     }
 
+    func testClickingAppAgainReturnsToGrid() {
+        let panel = HistoryPanelViewState()
+        panel.selectCategory(.app)
+        XCTAssertNil(panel.selectedAppBundleID)
+        panel.openApp("editor")
+        panel.focusList()
+        panel.selectedItemID = UUID()
+        panel.searchText = "test"
+        panel.selectCategory(.app)
+        XCTAssertEqual(panel.selectedTypeFilter, .app)
+        XCTAssertNil(panel.selectedAppBundleID)
+        XCTAssertNil(panel.selectedItemID)
+        XCTAssertEqual(panel.searchText, "")
+        XCTAssertFalse(panel.isListFocused)
+        panel.openApp("editor")
+        panel.selectCategory(.image)
+        XCTAssertNil(panel.selectedAppBundleID)
+    }
+
     func testGridGroupsByIdentifierAndResetsSearch() {
         let rows = ["one", "one", "other"].map { id in
             HistoryRow(item: HistoryItem(contentData: Data(), contentType: .text,

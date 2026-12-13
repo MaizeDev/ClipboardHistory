@@ -188,12 +188,8 @@ struct HistoryPanelContentView: View {
     private var categoryBar: some View {
         SpotlightFilterBar(
             chips: Self.categoryChips,
-            selection: $viewState.selectedTypeFilter
+            selection: Binding(get: { viewState.selectedTypeFilter }, set: viewState.selectCategory)
         )
-        .onChange(of: viewState.selectedTypeFilter) {
-            viewState.selectedAppBundleID = nil
-            viewState.focusSearch()
-        }
     }
 
     private var sourceAppPicker: some View {

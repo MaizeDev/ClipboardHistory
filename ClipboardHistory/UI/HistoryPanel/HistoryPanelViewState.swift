@@ -102,6 +102,16 @@ final class HistoryPanelViewState {
         )
     }
 
+    func selectCategory(_ category: HistoryPanelTypeFilter) {
+        if category == selectedTypeFilter {
+            if category == .app, selectedAppBundleID != nil { openApp(nil) }
+            return
+        }
+        selectedTypeFilter = category
+        selectedAppBundleID = nil
+        focusSearch()
+    }
+
     func openApp(_ id: String?) {
         selectedAppBundleID = id
         selectedItemID = nil
