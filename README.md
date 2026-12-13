@@ -20,11 +20,11 @@ This open-source release is ad-hoc signed and is not notarized. macOS may block 
 - Copy text, rich text, images, or files as usual. They are automatically added to your local history.
 - Press `⇧⌘C` to show or hide the history panel. You can also pause recording from the menu bar menu.
 - Enter a keyword to search content, filenames, or source applications. Searching a long history no longer blocks the UI.
-- Finder images, videos, and common documents use Quick Look thumbnails when available; copying multiple files is preserved.
-- Click a card to select it, or double-click it to copy the item using the default mode and close the panel.
-- Text cards always show **Keep Formatting** and **Plain Text**, so the layout stays stable while using the mouse.
-- Use the pin on each card for short-term priority, or the star for long-term favorites.
-- Switch between **History** and **Favorites** inside the panel.
+- Click to preview, double-click to copy and close, or drag a record from anywhere in its row. Right-click for copy, pin, favorite and delete actions. The preview button overrides your preference until the panel closes.
+- Choose **App** to search source apps by name. Click an icon or press Enter to browse that app’s records. Use Back or Esc to return to the grid.
+- **Preferences → 历史面板**: choose automatic, always-on or hidden previews; switch to a horizontal app strip; or turn off glass and entrance animation. The panel follows the system appearance, uses native Liquid Glass on macOS 26+, expands from the notch or fades on other screens, and respects accessibility settings.
+- **Preferences → 文件与截图**: hover to see a full image path, copy it, or reveal the original in Finder. If a capture tool supplies only image data, optionally select its save folder. Only new images with a unique recent content match are linked. Folder matching is off by default and source attribution is best-effort.
+- Image records remain copyable and draggable after the original disappears. Other files are path-only by default. Optional unencrypted copies cover eligible local files (first 32 entries, 5 MiB total per capture). Missing files without copies are skipped; if none are available, the current clipboard stays intact.
 - After deleting an item, use the Undo button or `⌘Z` within 5 seconds to restore it.
 - Preferences let you set the history limit, automatic deletion period, and whether clearing history also deletes database backups.
 - Very large screenshots are downscaled and re-encoded instead of being dropped silently.
@@ -39,7 +39,7 @@ This open-source release is ad-hoc signed and is not notarized. macOS may block 
 | `⌘P` | Pin or unpin the selected item |
 | `⇧⌘F` | Favorite or unfavorite the selected item |
 | `⌘Z` | Undo deletion |
-| `Esc` | Clear search; close the panel when the search field is empty |
+| `Esc` | Clear search, return to the App grid if applicable, then close the panel |
 
 Click the menu bar icon and choose **偏好设置…** (Preferences) to view all shortcuts and customize the panel, pin, favorite, and alternative-copy shortcuts. You can also change the default text copy mode, history limit, retention period, launch-at-login behavior, and privacy rules.
 
