@@ -80,6 +80,7 @@ final class HistoryManager {
 
                 try modelContext.save()
                 store.upsert(existingItem)
+                cleanupIfNeeded()
 
                 return .updatedExisting(existingItem)
             }

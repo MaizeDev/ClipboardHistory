@@ -69,11 +69,11 @@ struct HistoryPanelDetailPane: View {
             actionBar(item)
                 .padding(.top, 12)
         }
-        .task(id: item.contentHash) {
+        .task(id: item.previewKey) {
             imageLoadFailed = false
             imageThumbnail = nil
             richTextPreview = HistoryPreviewCache.shared.richTextPreview(
-                forKey: item.contentHash
+                forKey: item.previewKey
             )
             markdownPreviewMode = .rendered
 
@@ -102,7 +102,7 @@ struct HistoryPanelDetailPane: View {
 
             HistoryPreviewCache.shared.storeRichTextPreview(
                 preview,
-                forKey: item.contentHash
+                forKey: item.previewKey
             )
             richTextPreview = preview
         }

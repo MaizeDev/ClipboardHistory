@@ -19,12 +19,12 @@ final class PanelDragCoordinator: NSObject, NSDraggingSource {
         panel: HistoryPanel,
         store: HistoryStore,
         preferences: AppPreferences,
-        tempFileStore: DragTempFileStore = .shared
+        tempFileStore: DragTempFileStore? = nil
     ) {
         self.panel = panel
         self.store = store
         self.preferences = preferences
-        self.tempFileStore = tempFileStore
+        self.tempFileStore = tempFileStore ?? .shared
     }
 
     @discardableResult

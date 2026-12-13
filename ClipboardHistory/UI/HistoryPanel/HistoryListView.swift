@@ -7,6 +7,7 @@ import SwiftUI
 
 struct HistoryListView: View {
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(HistoryStore.self)
     private var store
 
@@ -162,7 +163,7 @@ struct HistoryListView: View {
         .onChange(of: store.rows) {
             searchRevision &+= 1
         }
-        .animation(.easeInOut(duration: 0.18), value: selectedAppBundleID)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: selectedAppBundleID)
         .task(id: SearchInput(
             query: normalizedSearchQuery,
             section: section,

@@ -8,6 +8,7 @@ import SwiftUI
 struct HistoryPanelListRow: View {
 
     @Environment(HistoryStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let item: HistoryRow
     let isSelected: Bool
@@ -67,7 +68,7 @@ struct HistoryPanelListRow: View {
         }
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
-        .animation(.easeOut(duration: 0.12), value: isHovered)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title)，\(item.sourceAppName)，\(item.type.displayName)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])

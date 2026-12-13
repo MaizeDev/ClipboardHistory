@@ -13,6 +13,8 @@ struct RichTextPreviewContent: @unchecked Sendable {
 
 enum RichTextPreviewConverter {
 
+    // 限制富文本解析输入，避免超大 RTF/RTFD 在后台解析时占用过多内存。
+    nonisolated private static let maximumRichTextBytes = 2 * 1024 * 1024
     nonisolated static let maximumCharacters = 20_000
 
     nonisolated private static let targetBodyFontSize: CGFloat = 13
@@ -74,7 +76,14 @@ enum RichTextPreviewConverter {
     nonisolated private static func convertRichText(
         _ source: RichTextSource
     ) async -> RichTextPreviewContent? {
-        await Task.detached(priority: .userInitiated) {
+        switch source {
+        case .rtf(let data), .rtfd(let data):
+            guard data.count <= maximumRichTextBytes else {
+                return nil
+            }
+        }
+
+        return await Task.detached(priority: .userInitiated) {
             let parsed: (NSAttributedString, [NSAttributedString.DocumentAttributeKey: Any])?
 
             switch source {

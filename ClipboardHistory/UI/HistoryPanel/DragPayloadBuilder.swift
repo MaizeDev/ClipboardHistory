@@ -16,8 +16,10 @@ enum DragPayloadBuilder {
     static func build(
         item: HistoryItem,
         mode: ClipboardCopyMode,
-        tempFileStore: DragTempFileStore = .shared
+        tempFileStore: DragTempFileStore? = nil
     ) -> DragPayload? {
+        let tempFileStore = tempFileStore ?? .shared
+
         guard item.type != .unknown,
               let preview = DragImageRenderer.image(for: item) else {
             return nil
@@ -38,8 +40,12 @@ enum DragPayloadBuilder {
 
         if item.type == .image {
             guard let image = item.imageContent,
-                  let pngURL = tempFileStore.makePNGFile(for: image),
-                  let pngData = try? Data(contentsOf: pngURL) else {
+                  let pngURL = tempFileStore.makePNGFile(for: image) else {
+                return nil
+            }
+
+            guard let pngData = try? Data(contentsOf: pngURL) else {
+                try? FileManager.default.removeItem(at: pngURL)
                 return nil
             }
 

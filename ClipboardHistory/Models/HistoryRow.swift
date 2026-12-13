@@ -3,6 +3,7 @@
 //  ClipboardHistory
 //
 
+import CryptoKit
 import Foundation
 
 /// 一条历史记录在界面上用到的轻量副本。
@@ -25,6 +26,7 @@ struct HistoryRow: Identifiable, Equatable, Sendable {
     let isFavorite: Bool
     let favoritedAt: Date?
     let contentHash: String
+    let previewKey: String
 
     /// 文件类型记录里的所有文件。其他类型为空数组。
     let fileURLs: [URL]
@@ -40,6 +42,15 @@ struct HistoryRow: Identifiable, Equatable, Sendable {
         isFavorite = item.isFavorite
         favoritedAt = item.favoritedAt
         contentHash = item.contentHash
+        if let formatsData = item.formatsData {
+            // 附加格式会改变富文本预览；摘要用于在轻量行模型中识别其变化。
+            let digest = SHA256.hash(data: formatsData).prefix(8)
+            previewKey = item.contentHash + ":" + digest.map {
+                String(format: "%02x", $0)
+            }.joined()
+        } else {
+            previewKey = item.contentHash
+        }
         fileURLs = item.fileURLs
     }
 
