@@ -83,7 +83,7 @@ final class ClipboardMonitor {
 
     /// 单条记录保存的内容总大小上限（主要内容加上所有附加格式）。
     /// 超过上限的附加格式会被丢掉；如果主要内容本身就超过上限，这次复制不会被记录。
-    /// 复制文件时只保存文件路径，不受这个上限影响。
+    /// 文件副本在后台单独限额，不在轮询时读取。
     private static let maximumRecordBytes = 20 * 1024 * 1024
 
     private var timer: Timer?
@@ -259,9 +259,27 @@ final class ClipboardMonitor {
             return
         }
 
+        let tool = ScreenshotSource.hint(types: (pasteboard.types ?? []).map(\.rawValue), filename: nil)
+        if declaredBundleID == nil, let tool, shouldIgnoreSourceApplication(tool) { return }
+
         let files = readFileURLs()
         guard var content = readContent(files: files) else {
             return
+        }
+
+        var sourceID = declaredBundleID
+        if content.type == .image {
+            sourceID = ScreenshotSource.imageSource(
+                declared: declaredBundleID,
+                hint: tool,
+                panelActive: panelCaptureContext(),
+                fileCopy: !files.isEmpty,
+                ownID: Bundle.main.bundleIdentifier
+            )
+            if sourceID == nil, files.isEmpty, ScreenshotSource.isMarkedScreenshot(content.data) {
+                sourceID = ScreenshotSource.unidentified
+            }
+            if let sourceID, shouldIgnoreSourceApplication(sourceID) { return }
         }
 
         // 大截图的 TIFF/PNG 可能超过上限。图片可以压缩后再保存，
@@ -304,17 +322,6 @@ final class ClipboardMonitor {
         case .fileURL, .unknown: []
         }
 
-        var sourceID = declaredBundleID
-        if content.type == .image {
-            sourceID = ScreenshotSource.imageSource(
-                declared: declaredBundleID,
-                hint: ScreenshotSource.hint(types: (pasteboard.types ?? []).map(\.rawValue), filename: nil),
-                panelActive: panelCaptureContext(),
-                fileCopy: !files.isEmpty,
-                ownID: Bundle.main.bundleIdentifier
-            )
-            if let sourceID, shouldIgnoreSourceApplication(sourceID) { return }
-        }
         guard pasteboard.changeCount == currentChangeCount else { return }
         let source = resolveSourceApplication(
             declaredBundleID: sourceID,
@@ -395,6 +402,8 @@ final class ClipboardMonitor {
                 frontmostApplication?.bundleIdentifier ?? ""
             )
         }
+
+        if declaredBundleID == ScreenshotSource.unidentified { return ("截图", declaredBundleID) }
 
         if let runningApplication = NSRunningApplication.runningApplications(
             withBundleIdentifier: declaredBundleID

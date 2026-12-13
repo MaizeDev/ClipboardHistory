@@ -133,7 +133,7 @@ final class HistoryPreviewCache {
             icon = NSWorkspace.shared.icon(forFile: applicationURL.path)
         } else {
             icon = NSImage(
-                systemSymbolName: "app",
+                systemSymbolName: bundleID == ScreenshotSource.unidentified ? "camera.viewfinder" : "app",
                 accessibilityDescription: fallbackDescription
             ) ?? NSImage()
         }
