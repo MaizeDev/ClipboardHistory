@@ -49,13 +49,19 @@ struct SettingsView: View {
     @State
     private var pendingRetentionDeletionCount = 0
 
+    @FocusState
+    private var focusedSidebarPage: SettingsPage?
+
     var cleanup: InvalidCleanup?
     var access: RecordingAccess?
     @Bindable var navigation = SettingsNavigation()
 
     var body: some View {
         HStack(spacing: 0) {
-            SettingsSidebar(selection: $navigation.page)
+            SettingsSidebar(
+                selection: $navigation.page,
+                focusedPage: $focusedSidebarPage
+            )
             Divider()
             VStack(alignment: .leading, spacing: 0) {
                 Text(navigation.page.rawValue)
@@ -78,6 +84,12 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 720, idealWidth: 800, minHeight: 480, idealHeight: 580)
+        .onAppear {
+            focusedSidebarPage = navigation.focusedPage
+        }
+        .onChange(of: navigation.focusRequest) { _, _ in
+            focusedSidebarPage = navigation.focusedPage
+        }
         .alert(
             "清空全部剪贴板历史？",
             isPresented: $isShowingClearConfirmation

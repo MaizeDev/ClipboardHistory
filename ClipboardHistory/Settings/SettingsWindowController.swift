@@ -46,7 +46,7 @@ final class SettingsWindowController {
     }
 
     func show(page: SettingsPage? = nil) {
-        if let page { navigation.page = page }
+        navigation.focus(page ?? .general)
         guard let window = windowController.window else {
             return
         }

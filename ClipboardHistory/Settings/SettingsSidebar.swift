@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general = "通用与面板"
+    case general = "通用"
     case shortcuts = "快捷键"
     case history = "历史记录"
     case cleanup = "清理"
@@ -24,10 +24,19 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 @Observable @MainActor
 final class SettingsNavigation {
     var page: SettingsPage = .general
+    var focusedPage: SettingsPage? = .general
+    var focusRequest = 0
+
+    func focus(_ page: SettingsPage) {
+        self.page = page
+        focusedPage = page
+        focusRequest += 1
+    }
 }
 
 struct SettingsSidebar: View {
     @Binding var selection: SettingsPage
+    @FocusState.Binding var focusedPage: SettingsPage?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -58,6 +67,7 @@ struct SettingsSidebar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .focused($focusedPage, equals: page)
                 .accessibilityAddTraits(selection == page ? .isSelected : [])
             }
         }
