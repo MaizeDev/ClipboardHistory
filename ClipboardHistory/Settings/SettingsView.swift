@@ -209,10 +209,6 @@ struct SettingsView: View {
                 Text("液态玻璃")
                 Text("随系统切换深浅色。macOS 26 之前使用系统材质，减少透明度时使用实色。")
             }
-            Toggle(isOn: $preferences.animatePanel) {
-                Text("呼出动画")
-                Text("从屏幕刘海下方展开，其他显示器淡入。开启“减少动态效果”时直接显示。")
-            }
         }
         Section {
             Picker("预览区", selection: $preferences.previewMode) {

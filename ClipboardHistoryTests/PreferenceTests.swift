@@ -10,19 +10,18 @@ final class PreferenceTests: XCTestCase {
         let prefs = AppPreferences(defaults: defaults)
         XCTAssertNil(prefs.screenshotFolder)
         XCTAssertFalse(prefs.keepFileCopies)
-        XCTAssertTrue(prefs.useGlass && prefs.animatePanel)
+        XCTAssertTrue(prefs.useGlass)
         XCTAssertTrue(prefs.inferPanelScreenshots && prefs.showImagePaths)
         XCTAssertEqual(prefs.previewMode, .automatic)
         prefs.previewMode = .never
         prefs.useGlass = false
-        prefs.animatePanel = false
         prefs.keepFileCopies = true
         prefs.showImagePaths = false
         prefs.inferPanelScreenshots = false
         prefs.screenshotFolder = FileManager.default.temporaryDirectory
         let restored = AppPreferences(defaults: defaults)
         XCTAssertEqual(restored.previewMode, .never)
-        XCTAssertFalse(restored.useGlass || restored.animatePanel)
+        XCTAssertFalse(restored.useGlass)
         XCTAssertTrue(restored.keepFileCopies)
         XCTAssertFalse(restored.inferPanelScreenshots || restored.showImagePaths)
         XCTAssertEqual(restored.screenshotFolder?.path, prefs.screenshotFolder?.path)

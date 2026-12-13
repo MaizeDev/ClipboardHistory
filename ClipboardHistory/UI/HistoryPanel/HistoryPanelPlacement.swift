@@ -16,14 +16,6 @@ enum HistoryPanelPlacement {
         }
     }
 
-    /// Work in global screen coordinates; a second display can have a negative origin.
-    static func notchOrigin(screen: NSRect, topInset: CGFloat, left: NSRect?, right: NSRect?,
-                            panelSize: NSSize) -> NSPoint? {
-        guard topInset > 0, let left, let right, left.maxX < right.minX else { return nil }
-        return NSPoint(x: (left.maxX + right.minX - panelSize.width) / 2,
-                       y: screen.maxY - topInset - panelSize.height)
-    }
-
     static func centeredFrame(
         panelSize: NSSize,
         visibleFrame: NSRect

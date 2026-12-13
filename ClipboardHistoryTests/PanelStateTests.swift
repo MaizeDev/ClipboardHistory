@@ -3,14 +3,12 @@ import XCTest
 
 @MainActor
 final class PanelStateTests: XCTestCase {
-    func testNotchUsesTargetDisplayAndRequiresCameraHousing() {
+    func testOffsetStaysInsideNegativeOriginDisplay() {
         let screen = CGRect(x: -1600, y: 100, width: 1600, height: 1000)
-        let size = CGSize(width: 680, height: 620)
-        let left = CGRect(x: -1600, y: 1060, width: 710, height: 40)
-        let right = CGRect(x: -710, y: 1060, width: 710, height: 40)
-        let origin = HistoryPanelPlacement.notchOrigin(screen: screen, topInset: 40, left: left, right: right, panelSize: size)
-        XCTAssertEqual(origin, CGPoint(x: -1140, y: 440))
-        XCTAssertNil(HistoryPanelPlacement.notchOrigin(screen: screen, topInset: 0, left: nil, right: nil, panelSize: size))
+        let frame = HistoryPanelPlacement.frame(panelSize: CGSize(width: 680, height: 620),
+            visibleFrame: screen, offset: CGSize(width: -3000, height: 3000))
+        XCTAssertEqual(frame.minX, screen.minX)
+        XCTAssertEqual(frame.maxY, screen.maxY)
     }
 
     func testClickingAppAgainReturnsToGrid() {
