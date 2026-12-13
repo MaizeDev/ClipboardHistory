@@ -40,7 +40,9 @@ final class InvalidCleanup {
 
     func observe(_ row: HistoryRow, status: FileAvailability?) {
         guard available, row.type == .fileURL, manager.store.rows.contains(row) else { return }
-        ledger.update(row, invalid: status?.isInvalid == true && !manager.isSavingCopy(row), now: .now)
+        let invalid = status?.isInvalid == true && !manager.isSavingCopy(row)
+        if !invalid { candidates.removeAll { $0.id == row.id } }
+        ledger.update(row, invalid: invalid, now: .now)
         ledger.save()
     }
 

@@ -79,9 +79,21 @@ struct FileCleanupDialog: View {
             .overlay { RoundedRectangle(cornerRadius: 18).stroke(.separator, lineWidth: 0.5) }
             .shadow(color: .black.opacity(0.22), radius: 22, y: 8)
         }
+        .onChange(of: cleanup.candidates) {
+            if ready && !row.isProtected && !cleanup.deleting && !cleanup.candidates.contains(row) {
+                panel.dismissPrompt()
+                panel.showNotice("记录状态已变化，请重新检查。")
+            }
+        }
         .task {
             guard !prompt.uncertain else { return }
             await cleanup.refresh()
+            guard !Task.isCancelled, panel.filePrompt?.id == prompt.id else { return }
+            if !row.isProtected && !cleanup.candidates.contains(row) {
+                panel.dismissPrompt()
+                panel.showNotice("当前记录已恢复或暂时无法确认，已保留。")
+                return
+            }
             ready = true
         }
     }

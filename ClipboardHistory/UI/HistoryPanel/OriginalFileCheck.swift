@@ -15,6 +15,10 @@ struct OriginalFileCheck: ViewModifier {
     func body(content: Content) -> some View {
         content.task(id: Key(item: item, presentation: panel.showCount, date: date)) {
             guard !item.originalURLs.isEmpty else { status = .init(); return }
+            if panel.cleanup?.manager.isSavingCopy(item) == true {
+                status = .init(uncertain: Set(item.originalURLs.indices))
+                return
+            }
             let result = await FileInspector.check([item], timeout: 3)
             guard !Task.isCancelled else { return }
             panel.cleanup?.observe(item, status: result[item.id])

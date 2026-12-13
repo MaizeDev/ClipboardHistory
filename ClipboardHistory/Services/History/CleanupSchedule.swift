@@ -32,7 +32,13 @@ final class CleanupSchedule {
                                (NotificationCenter.default, .NSSystemClockDidChange),
                                (NotificationCenter.default, .NSSystemTimeZoneDidChange)] {
             let observer = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.resume() }
+                MainActor.assumeIsolated {
+                    if name == .NSSystemClockDidChange {
+                        self?.running?.cancel()
+                        self?.cleanup?.ledger.resetAfterClockChange()
+                    }
+                    self?.resume()
+                }
             }
             observers.append((center, observer))
         }

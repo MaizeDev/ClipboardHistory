@@ -95,12 +95,16 @@ final class HistoryPanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown || event.type == .leftMouseDown || event.type == .rightMouseDown {
+            viewState.cancelInspection()
+        }
         if viewState.filePrompt != nil {
             if event.type == .keyDown {
                 guard !event.isARepeat else { return }
                 switch event.keyCode {
                 case 53, 36, 76: viewState.dismissPrompt()
-                case 48, 49: super.sendEvent(event)
+                case 48: super.sendEvent(event)
+                case 49 where !(firstResponder is NSTextView): super.sendEvent(event)
                 default: break
                 }
             } else {

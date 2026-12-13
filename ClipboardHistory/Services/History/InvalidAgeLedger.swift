@@ -31,6 +31,12 @@ final class InvalidAgeLedger {
         for id in ids where stamps.removeValue(forKey: id) != nil { dirty = true }
     }
 
+    // A manual wall-clock jump cannot prove that a full retention interval elapsed.
+    func resetAfterClockChange() {
+        reset(Set(stamps.keys))
+        save()
+    }
+
     func reconcile(_ rows: [HistoryRow], now: Date) {
         let retained = Set(rows.lazy.filter { row in
             row.canBeInvalid && !row.isProtected && self.stamps[row.id]?.captured == row.timestamp

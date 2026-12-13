@@ -11,6 +11,7 @@ struct HistoryPanelDetailPane: View {
     @Environment(HistoryStore.self)
     private var store
 
+    @Environment(HistoryPanelViewState.self) private var panel
     @Environment(AppPreferences.self) private var preferences
     @State private var status = FileAvailability()
     private var missing: Set<Int> { status.missing }
@@ -255,7 +256,11 @@ struct HistoryPanelDetailPane: View {
 
                         Spacer(minLength: 0)
 
-                        if status.uncertain.contains(index) {
+                        if let item, status.isInvalid || status.uncertain.contains(index) && !copies.contains(index) {
+                            Button(status.isInvalid ? "已失效" : "重新检查") {
+                                panel.inspectFile(item, explicit: true)
+                            }.controlSize(.small).help("检查这条记录的文件状态")
+                        } else if status.uncertain.contains(index) {
                             Text(copies.contains(index) ? "可用副本" : "暂无法确认").font(.caption).foregroundStyle(.secondary)
                         } else if missing.contains(index) {
                             Text(copies.contains(index) ? "仅副本" : "已失效").font(.caption)

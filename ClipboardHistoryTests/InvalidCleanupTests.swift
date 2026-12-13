@@ -116,6 +116,27 @@ final class InvalidCleanupTests: XCTestCase {
         XCTAssertEqual(cleanup.candidates.count, 5000)
     }
 
+    func testClockChangesAndRestoredFilesInvalidatePriorEvidence() async throws {
+        let cleanup = try makeCleanup(count: 1)
+        let now = Date()
+        await cleanup.refresh(now: now.addingTimeInterval(-172800))
+        let row = try XCTUnwrap(cleanup.candidates.first)
+        XCTAssertTrue(cleanup.ledger.due(row, days: 1, now: now))
+        cleanup.ledger.resetAfterClockChange()
+        XCTAssertFalse(cleanup.ledger.due(row, days: 1, now: now))
+        cleanup.observe(row, status: .init())
+        XCTAssertTrue(cleanup.candidates.isEmpty)
+        cleanup.schedule.configure(days: 1, minute: 90, now: now)
+        for zone in ["Asia/Shanghai", "America/Los_Angeles"] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
+            let next = try XCTUnwrap(cleanup.schedule.nextTime(after: now, calendar: calendar))
+            XCTAssertGreaterThan(next, now)
+            XCTAssertEqual(calendar.component(.hour, from: next), 1)
+            XCTAssertEqual(calendar.component(.minute, from: next), 30)
+        }
+    }
+
     func testScheduleRestartsAndCatchesUpOnlyOnce() async throws {
         let name = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
