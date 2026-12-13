@@ -11,6 +11,7 @@ struct SearchBar: View {
     var text: String
 
     let focusRequest: Int
+    let searchingApps: Bool
     let previewShown: Bool
     let togglePreview: () -> Void
 
@@ -27,7 +28,7 @@ struct SearchBar: View {
                 TextField(
                     "",
                     text: $text,
-                    prompt: Text("搜索剪贴板历史")
+                    prompt: Text(searchingApps ? "搜索应用" : "搜索剪贴板历史")
                         .foregroundStyle(SpotlightTheme.secondary)
                 )
                 .textFieldStyle(.plain)
@@ -49,6 +50,7 @@ struct SearchBar: View {
                     .buttonStyle(.plain)
                     .font(.system(size: 17))
                     .foregroundStyle(previewShown ? Color.accentColor : SpotlightTheme.secondary)
+                    .opacity(searchingApps ? 0 : 1).disabled(searchingApps)
                     .help(previewShown ? "本次隐藏预览" : "本次显示预览")
             }
             .padding(.horizontal, 10)

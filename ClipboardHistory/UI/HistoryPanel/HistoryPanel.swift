@@ -146,6 +146,15 @@ final class HistoryPanel: NSPanel {
             return
         }
 
+        let appMode = preferences.useAppGrid && viewState.selectedTypeFilter == .app
+        let inGrid = appMode && viewState.selectedAppBundleID == nil
+        if inGrid, viewState.searchText.isEmpty,
+           event.modifierFlags.intersection([.command, .control, .shift, .option]).isEmpty,
+           event.keyCode == 123 || event.keyCode == 124 {
+            viewState.send(.moveSelection(event.keyCode == 123 ? -1 : 1))
+            return
+        }
+
         guard let command = HistoryPanelKeyboard.command(
             keyCode: event.keyCode,
             charactersIgnoringModifiers: event.charactersIgnoringModifiers,
@@ -154,6 +163,23 @@ final class HistoryPanel: NSPanel {
             // 输入文字、粘贴等：焦点回到搜索框。
             viewState.focusSearch()
             super.sendEvent(event)
+            return
+        }
+
+        if appMode, command == .dismiss {
+            if !event.isARepeat {
+                if inGrid { hide() } else { viewState.openApp(nil) }
+            }
+            return
+        }
+        if inGrid {
+            guard !event.isARepeat || command.allowsKeyRepeat else { return }
+            switch command {
+            case .deleteSelection: super.sendEvent(event)
+            case .moveSelection(let direction): viewState.send(.moveSelection(direction * SourceAppGrid.columnCount))
+            case .chooseSelection, .selectItem: viewState.send(command)
+            default: break
+            }
             return
         }
 

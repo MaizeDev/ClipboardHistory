@@ -102,6 +102,14 @@ final class HistoryPanelViewState {
         )
     }
 
+    func openApp(_ id: String?) {
+        selectedAppBundleID = id
+        selectedItemID = nil
+        searchText = ""
+        focusSearch()
+        requestSearchFocus()
+    }
+
     func noteShown() {
         showCount += 1
     }
