@@ -49,6 +49,7 @@ SOURCES=(
   "ClipboardHistory/Services/History/HistoryStore.swift"
   "ClipboardHistory/Services/Clipboard/ClipboardMonitor.swift"
   "ClipboardHistory/Services/Clipboard/ScreenshotSource.swift"
+  "ClipboardHistory/Services/Clipboard/HistoryFiles.swift"
   "ClipboardHistory/UI/HistoryPanel/RichTextPreviewConverter.swift"
   "ClipboardHistory/Services/Clipboard/ClipboardImageFile.swift"
   "ClipboardHistory/Services/Preview/FileThumbnailService.swift"
@@ -64,9 +65,6 @@ done
 
 echo "编译逻辑测试…"
 
-TMPDIR="$OUT/tmp" \
-HOME="$OUT/home" \
-CFFIXED_USER_HOME="$OUT/home" \
 CLANG_MODULE_CACHE_PATH="$OUT/modulecache" \
 SWIFT_MODULECACHE_PATH="$OUT/modulecache" \
 swift build \

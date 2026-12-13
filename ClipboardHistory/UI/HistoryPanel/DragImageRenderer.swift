@@ -23,8 +23,9 @@ enum DragImageRenderer {
             return imageThumbnail(image)
 
         case .fileURL:
-            let existingURLs = item.fileURLs.filter {
-                FileManager.default.fileExists(atPath: $0.path)
+            let row = HistoryRow(item: item)
+            let existingURLs = row.fileURLs.enumerated().compactMap { index, url in
+                row.copiedFileIndices.contains(index) || FileManager.default.fileExists(atPath: url.path) ? url : nil
             }
             guard let first = existingURLs.first else {
                 return nil

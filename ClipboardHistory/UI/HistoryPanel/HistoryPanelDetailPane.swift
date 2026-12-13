@@ -11,6 +11,9 @@ struct HistoryPanelDetailPane: View {
     @Environment(HistoryStore.self)
     private var store
 
+    @Environment(AppPreferences.self) private var preferences
+    @State private var missing: Set<Int> = []
+
     let item: HistoryRow?
     let referenceDate: Date
     let defaultCopyMode: ClipboardCopyMode
@@ -61,6 +64,20 @@ struct HistoryPanelDetailPane: View {
             contentPreview(item)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
+            if let url = item.imageURL {
+                if !missing.isEmpty {
+                    Label("原图不可用，仍可复制图片", systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(.orange).padding(.top, 8)
+                }
+                if preferences.showImagePaths {
+                    HStack {
+                        Text(url.path).font(.caption).lineLimit(1).truncationMode(.middle).help(url.path)
+                        Spacer(minLength: 0)
+                        ImagePathActions(url: url, canReveal: missing.isEmpty)
+                            .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    }.padding(.top, 8)
+                }
+            }
             sourceLine(item)
                 .padding(.vertical, 14)
 
@@ -69,6 +86,7 @@ struct HistoryPanelDetailPane: View {
             actionBar(item)
                 .padding(.top, 12)
         }
+        .modifier(OriginalFileCheck(urls: item.originalURLs, date: referenceDate, missing: $missing))
         .task(id: item.previewKey) {
             imageLoadFailed = false
             imageThumbnail = nil
@@ -150,7 +168,7 @@ struct HistoryPanelDetailPane: View {
             imagePreview(item)
 
         case .fileURL:
-            filePreview(item.fileURLs)
+            filePreview(item.fileURLs, copies: item.copiedFileIndices)
 
         case .unknown:
             ContentUnavailableView(
@@ -216,10 +234,10 @@ struct HistoryPanelDetailPane: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
-    private func filePreview(_ fileURLs: [URL]) -> some View {
+    private func filePreview(_ fileURLs: [URL], copies: Set<Int>) -> some View {
         ScrollView {
             VStack(spacing: 0) {
-                ForEach(Array(fileURLs.enumerated()), id: \.offset) { _, url in
+                ForEach(Array(fileURLs.enumerated()), id: \.offset) { index, url in
                     HStack(spacing: 12) {
                         fileThumbnail(for: url)
 
@@ -228,6 +246,7 @@ struct HistoryPanelDetailPane: View {
                                 .font(.system(size: 13, weight: .medium))
                                 .lineLimit(1)
                             Text(url.deletingLastPathComponent().path)
+                                .truncationMode(.middle).help(url.path)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -235,10 +254,10 @@ struct HistoryPanelDetailPane: View {
 
                         Spacer(minLength: 0)
 
-                        if !FileManager.default.fileExists(atPath: url.path) {
-                            Image(systemName: "exclamationmark.circle.fill")
+                        if missing.contains(index) {
+                            Text(copies.contains(index) ? "仅副本" : "已失效").font(.caption)
                                 .foregroundStyle(.orange)
-                                .help("文件已移动或删除")
+                                .help("原件已移动、删除或暂时无法访问")
                         }
                     }
                     .padding(.vertical, 9)

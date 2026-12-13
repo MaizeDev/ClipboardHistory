@@ -67,18 +67,19 @@ final class PasteService {
             return pasteboard.writeObjects([image])
 
         case .fileURL:
-            // 已经被删除或移动的文件无法粘贴，写回时跳过它们。
-            // 全部都不存在时返回 false，面板保持打开（卡片上会提示文件已不存在）。
-            let existingURLs = item.fileURLs.filter { url in
-                FileManager.default.fileExists(atPath: url.path)
-            }
+            // 先准备可用的原件和副本，全部失效时不清空当前剪贴板。
+            let existingURLs = HistoryFiles.pasteURLs(for: item)
 
             guard !existingURLs.isEmpty else {
                 return false
             }
 
             pasteboard.clearContents()
-            return pasteboard.writeObjects(existingURLs.map { $0 as NSURL })
+            let written = pasteboard.writeObjects(existingURLs.map { $0 as NSURL })
+            if written && pasteboard.name == .general {
+                HistoryFiles.protectCopies(existingURLs, changeCount: pasteboard.changeCount)
+            }
+            return written
 
         case .unknown:
             return false

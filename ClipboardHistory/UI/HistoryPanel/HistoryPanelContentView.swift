@@ -79,7 +79,6 @@ struct HistoryPanelContentView: View {
                         onFocusList: { viewState.focusList() }
                     )
                     .id(viewState.presentationID)
-                    .environment(viewState)
                     .frame(
                         width: viewState.isListFocused
                             ? HistoryPanelLayout.focusedListWidth
@@ -126,6 +125,8 @@ struct HistoryPanelContentView: View {
             }
         }
         .frame(width: HistoryPanelLayout.width, height: HistoryPanelLayout.height)
+        .environment(viewState)
+        .environment(preferences)
         .preferredColorScheme(.dark)
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {

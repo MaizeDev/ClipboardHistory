@@ -212,6 +212,9 @@ struct HistoryListView: View {
                                 Button("复制", systemImage: "doc.on.clipboard") {
                                     choose(item, mode: defaultCopyMode)
                                 }
+                                if let url = item.imageURL {
+                                    ImagePathActions(url: url)
+                                }
                                 if item.supportsPlainText {
                                     Button(defaultCopyMode.alternative.title, systemImage: "textformat") {
                                         choose(item, mode: alternativeMode(for: item))

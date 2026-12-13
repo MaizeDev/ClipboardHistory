@@ -111,6 +111,21 @@ final class HistoryManager {
         }
     }
 
+    /// A delayed match must never resurrect a deleted item or change a newer copy.
+    func attachMetadata(_ formats: [StoredFormat], id: UUID, capturedAt: Date, source: (name: String, id: String)? = nil) {
+        guard let item = store.item(id: id), item.type == .image || item.type == .fileURL,
+              item.timestamp == capturedAt, item.formatsData == nil else { return }
+        item.formatsData = StoredFormats.encode(formats)
+        if let source {
+            item.sourceAppName = source.name
+            item.sourceBundleID = source.id
+        }
+        do {
+            try modelContext.save()
+            store.refresh(ids: [id])
+        } catch { modelContext.rollback() }
+    }
+
     // MARK: - Fetch
 
     func fetchItem(contentHash: String) throws -> HistoryItem? {

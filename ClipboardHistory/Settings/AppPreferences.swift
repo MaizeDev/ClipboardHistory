@@ -39,6 +39,16 @@ final class AppPreferences {
 
     private static let defaultHistoryCount = 1_000
 
+    var screenshotFolder: URL? {
+        didSet { defaults.set(screenshotFolder?.path, forKey: "screenshotFolder") }
+    }
+    var showImagePaths: Bool {
+        didSet { defaults.set(showImagePaths, forKey: "showImagePaths") }
+    }
+    var keepFileCopies: Bool {
+        didSet { defaults.set(keepFileCopies, forKey: "keepFileCopies") }
+    }
+
     var inferPanelScreenshots: Bool {
         didSet { defaults.set(inferPanelScreenshots, forKey: Key.inferPanelScreenshots) }
     }
@@ -110,6 +120,9 @@ final class AppPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        screenshotFolder = defaults.string(forKey: "screenshotFolder").map { URL(fileURLWithPath: $0) }
+        showImagePaths = defaults.object(forKey: "showImagePaths") as? Bool ?? true
+        keepFileCopies = defaults.bool(forKey: "keepFileCopies")
         inferPanelScreenshots = defaults.object(forKey: Key.inferPanelScreenshots) as? Bool ?? true
 
         closePanelAfterDrag = defaults.object(forKey: Key.closePanelAfterDrag) == nil

@@ -30,6 +30,9 @@ struct HistoryRow: Identifiable, Equatable, Sendable {
 
     /// 文件类型记录里的所有文件。其他类型为空数组。
     let fileURLs: [URL]
+    let imageURL: URL?
+    let copiedFileIndices: Set<Int>
+    var originalURLs: [URL] { imageURL.map { [$0] } ?? fileURLs }
 
     init(item: HistoryItem) {
         id = item.id
@@ -42,7 +45,15 @@ struct HistoryRow: Identifiable, Equatable, Sendable {
         isFavorite = item.isFavorite
         favoritedAt = item.favoritedAt
         contentHash = item.contentHash
-        if let formatsData = item.formatsData {
+        let metadata = item.type == .image || item.type == .fileURL ? item.formats : []
+        imageURL = metadata.first(where: { $0.type == HistoryFiles.imagePath })
+            .flatMap { String(data: $0.data, encoding: .utf8) }
+            .flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : nil }
+        copiedFileIndices = Set(metadata.compactMap { entry -> Int? in
+            guard entry.type.hasPrefix(HistoryFiles.snapshot) else { return nil }
+            return Int(entry.type.dropFirst(HistoryFiles.snapshot.count))
+        })
+        if item.type != .fileURL, let formatsData = item.formatsData {
             // 附加格式会改变富文本预览；摘要用于在轻量行模型中识别其变化。
             let digest = SHA256.hash(data: formatsData).prefix(8)
             previewKey = item.contentHash + ":" + digest.map {

@@ -30,6 +30,7 @@ struct ClipboardCapture {
     let formatsData: Data?
 
     let capturedAt: Date
+    var hasDeclaredSource = false
 }
 
 @MainActor
@@ -258,7 +259,8 @@ final class ClipboardMonitor {
             return
         }
 
-        guard var content = readContent() else {
+        let files = readFileURLs()
+        guard var content = readContent(files: files) else {
             return
         }
 
@@ -292,13 +294,14 @@ final class ClipboardMonitor {
             return
         }
 
-        // 文件只保存路径；图片只保存图片本身。
+        // 图片原路径和可选文件副本仅供本机使用。
         // 文字和富文本才需要保存其他格式（HTML、图片等），这样粘贴效果才和直接复制一致。
         let formats: [StoredFormat] = switch content.type {
         case .text, .rtf:
             readAdditionalFormats(primaryData: content.data)
-        case .image, .fileURL, .unknown:
-            []
+        case .image:
+            files.first.map { [HistoryFiles.pathFormat($0)] } ?? []
+        case .fileURL, .unknown: []
         }
 
         var sourceID = declaredBundleID
@@ -307,7 +310,7 @@ final class ClipboardMonitor {
                 declared: declaredBundleID,
                 hint: ScreenshotSource.hint(types: (pasteboard.types ?? []).map(\.rawValue), filename: nil),
                 panelActive: panelCaptureContext(),
-                fileCopy: pasteboard.types?.contains(.fileURL) == true,
+                fileCopy: !files.isEmpty,
                 ownID: Bundle.main.bundleIdentifier
             )
             if let sourceID, shouldIgnoreSourceApplication(sourceID) { return }
@@ -328,7 +331,8 @@ final class ClipboardMonitor {
                 type: content.type
             ),
             formatsData: StoredFormats.encode(formats),
-            capturedAt: Date()
+            capturedAt: Date(),
+            hasDeclaredSource: declaredBundleID != nil
         )
 
         onCapture?(capture)
@@ -424,7 +428,7 @@ final class ClipboardMonitor {
 
     // MARK: - Content parsing
 
-    private func readContent() -> (
+    private func readContent(files: [URL]) -> (
         type: ClipboardContentType,
         data: Data
     )? {
@@ -445,9 +449,13 @@ final class ClipboardMonitor {
          3. 只有富文本或纯文本时，按富文本、纯文本的顺序保存。
          */
 
-        if let fileContent = readFileURLs() {
-            return fileContent
+        if files.count == 1, let url = files.first,
+           UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
+            if let data = ClipboardImageFile.imageData(from: url) { return (.image, data) }
+            // A screenshot tool may write the image before the file reaches disk.
+            if let png = pasteboard.data(forType: .png), !png.isEmpty { return (.image, png) }
         }
+        if let data = FileURLPayload.encode(files) { return (.fileURL, data) }
 
         let rtfData = readRTF()
         let string = readString()
@@ -538,10 +546,7 @@ final class ClipboardMonitor {
         return string
     }
 
-    private func readFileURLs() -> (
-        type: ClipboardContentType,
-        data: Data
-    )? {
+    private func readFileURLs() -> [URL] {
         /*
          一次复制多个文件时，剪贴板里有多个文件地址。
          `string(forType: .fileURL)` 只能读到第一个，所以改用 `readObjects`。
@@ -560,20 +565,7 @@ final class ClipboardMonitor {
             .map { ($0 as NSURL).filePathURL ?? $0 }
             .filter(\.isFileURL)
 
-        // Finder copies image files as file URLs (often alongside a TIFF
-        // thumbnail/icon representation). Prefer the image file's real bytes
-        // so screenshots and images copied from the desktop enter the image
-        // category and can be previewed at full resolution.
-        if fileURLs.count == 1,
-           let imageData = ClipboardImageFile.imageData(from: fileURLs[0]) {
-            return (.image, imageData)
-        }
-
-        guard let data = FileURLPayload.encode(fileURLs) else {
-            return nil
-        }
-
-        return (.fileURL, data)
+        return fileURLs
     }
 
     private func readImage() -> (

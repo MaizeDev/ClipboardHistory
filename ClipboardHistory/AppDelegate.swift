@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ notification: Notification
     ) {
         DragTempFileStore.shared.cleanupExpiredFiles()
+        HistoryFiles.cleanRecoveredFiles(changeCount: NSPasteboard.general.changeCount)
 
         let manager = HistoryManager(
             modelContainer: ClipboardHistoryApp.modelContainer,
@@ -61,7 +62,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
 
-            if case .failed = manager.add(capture: capture) {
+            switch manager.add(capture: capture) {
+            case .inserted(let item), .updatedExisting(let item):
+                if capture.contentType == .fileURL, self?.preferences.keepFileCopies == true {
+                    let urls = item.fileURLs
+                    let id = item.id
+                    Task { [weak self, weak manager] in
+                        let copies = await Task.detached(priority: .utility) { HistoryFiles.snapshots(urls) }.value
+                        guard self?.preferences.keepFileCopies == true, !copies.isEmpty else { return }
+                        manager?.attachMetadata(copies, id: id, capturedAt: capture.capturedAt)
+                    }
+                } else {
+                    self?.matchScreenshot(capture, id: item.id)
+                }
+            case .failed:
                 self?.historyPanel?.showNotice(
                     "这条内容没有保存成功。请检查磁盘空间后重试。"
                 )
@@ -147,6 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 manager?.cleanupIfNeeded()
                 DragTempFileStore.shared.cleanupExpiredFiles()
+                HistoryFiles.cleanRecoveredFiles(changeCount: NSPasteboard.general.changeCount)
             }
         }
 
@@ -155,6 +170,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             presentPersistenceIssue(issue)
         } else if !manager.initialLoadSucceeded {
             presentHistoryReadFailure()
+        }
+    }
+
+    private func matchScreenshot(_ capture: ClipboardCapture, id: UUID) {
+        guard capture.contentType == .image, capture.formatsData == nil,
+              let folder = preferences.screenshotFolder else { return }
+        let data = capture.contentData
+        let date = capture.capturedAt
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(900))
+            guard self?.preferences.screenshotFolder == folder,
+                  self?.historyManager?.store.rows.contains(where: { $0.id == id && $0.timestamp == date }) == true else { return }
+            let match = await Task.detached(priority: .utility) {
+                ScreenshotMatcher.match(data, in: folder, at: date)
+            }.value
+            guard let self, let match, self.preferences.screenshotFolder == folder else { return }
+            let tool = ScreenshotSource.hint(types: [], filename: match.lastPathComponent)
+            let source = tool == ScreenshotSource.cleanShot && !capture.hasDeclaredSource
+                && !self.preferences.shouldIgnore(sourceBundleID: ScreenshotSource.cleanShot)
+                ? ("CleanShot X", ScreenshotSource.cleanShot) : nil
+            self.historyManager?.attachMetadata([HistoryFiles.pathFormat(match)], id: id, capturedAt: date, source: source)
         }
     }
 

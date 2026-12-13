@@ -9,6 +9,7 @@ struct HistoryPanelListRow: View {
 
     @Environment(HistoryStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppPreferences.self) private var preferences
 
     let item: HistoryRow
     let isSelected: Bool
@@ -16,6 +17,7 @@ struct HistoryPanelListRow: View {
     let shortcutNumber: Int?
 
     @State private var isHovered = false
+    @State private var missing: Set<Int> = []
 
     var body: some View {
         HStack(spacing: 14) {
@@ -38,8 +40,11 @@ struct HistoryPanelListRow: View {
 
                 Text(summary)
                     .font(SpotlightTheme.subtitleFont)
-                    .foregroundStyle(SpotlightTheme.secondary)
+                    .foregroundStyle(!missing.isEmpty ? .orange : SpotlightTheme.secondary)
                     .lineLimit(1)
+
+                    .truncationMode(item.originalURLs.isEmpty || !missing.isEmpty ? .tail : .middle)
+                    .help(displayPath ?? summary)
 
                 HStack(spacing: 5) {
                     Text(item.sourceAppName.isEmpty ? "未知来源" : item.sourceAppName)
@@ -70,8 +75,14 @@ struct HistoryPanelListRow: View {
         .onHover { isHovered = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title)，\(item.sourceAppName)，\(item.type.displayName)")
+        .accessibilityLabel("\(title)，\(item.sourceAppName)，\(item.type.displayName)，\(summary)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .modifier(OriginalFileCheck(urls: item.originalURLs, date: referenceDate, missing: $missing))
+    }
+
+    private var displayPath: String? {
+        if item.type == .image && !preferences.showImagePaths { return nil }
+        return item.originalURLs.first?.path
     }
 
     private var leadingVisual: some View {
@@ -106,8 +117,15 @@ struct HistoryPanelListRow: View {
                 return text.components(separatedBy: .newlines).dropFirst().first ?? "文字记录"
             }
             return firstLine
-        case .image: return "图片记录 · 选择以预览"
-        case .fileURL: return item.fileURLs.first?.path ?? "文件记录"
+        case .image:
+            if !missing.isEmpty { return "原图已移走或删除 · 仍可复制" }
+            return displayPath ?? "图片记录 · 选择以预览"
+        case .fileURL:
+            guard !missing.isEmpty else { return displayPath ?? "文件记录" }
+            let count = item.fileURLs.count - missing.subtracting(item.copiedFileIndices).count
+            let prefix = item.fileURLs.count == 1 ? "原件不可用" : "\(missing.count) 项原件不可用"
+            if count == 0 { return prefix + " · 无副本" }
+            return prefix + (count == item.fileURLs.count ? " · 仍可复制" : " · 可复制 \(count) 项")
         case .unknown: return "其他剪贴板内容"
         }
     }

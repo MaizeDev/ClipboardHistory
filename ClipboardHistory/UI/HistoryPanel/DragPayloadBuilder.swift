@@ -30,6 +30,7 @@ enum DragPayloadBuilder {
             "ClipboardHistory.drag.\(UUID().uuidString)"
         )
         let pasteboard = NSPasteboard(name: pasteboardName)
+        defer { pasteboard.releaseGlobally() }
         // 复用正式复制路径来决定默认模式下应暴露哪些格式。
         guard PasteService(pasteboard: pasteboard).copy(item: item, mode: mode) else {
             return nil
@@ -37,7 +38,6 @@ enum DragPayloadBuilder {
 
         var pasteboardItems = cloneItems(from: pasteboard)
         pasteboard.clearContents()
-        pasteboard.releaseGlobally()
 
         if item.type == .image {
             guard let image = item.imageContent,

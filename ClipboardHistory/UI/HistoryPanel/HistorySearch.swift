@@ -47,7 +47,7 @@ enum HistorySearch {
         for row: HistoryRow,
         fullText: (HistoryRow) -> String?
     ) -> [String] {
-        let fileNames = row.fileURLs
+        let fileNames = row.originalURLs
             .map(\.lastPathComponent)
             .joined(separator: " ")
 
