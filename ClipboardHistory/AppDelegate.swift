@@ -68,7 +68,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if capture.contentType == .fileURL, self?.preferences.keepFileCopies == true {
                     let urls = item.fileURLs
                     let id = item.id
+                    manager.beginCopy(id: id, date: capture.capturedAt)
                     Task { [weak self, weak manager] in
+                        defer { manager?.finishCopy(id: id, date: capture.capturedAt) }
                         let copies = await Task.detached(priority: .utility) { HistoryFiles.snapshots(urls) }.value
                         guard self?.preferences.keepFileCopies == true, !copies.isEmpty else { return }
                         manager?.attachMetadata(copies, id: id, capturedAt: capture.capturedAt)

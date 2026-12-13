@@ -142,6 +142,43 @@ final class HistoryManager {
         return try modelContext.fetch(descriptor).first
     }
 
+    private var pendingCopies: [UUID: Date] = [:]
+
+    func beginCopy(id: UUID, date: Date) { pendingCopies[id] = date }
+
+    func finishCopy(id: UUID, date: Date) {
+        if pendingCopies[id] == date { pendingCopies[id] = nil }
+    }
+
+    func isSavingCopy(_ row: HistoryRow) -> Bool { pendingCopies[row.id] != nil }
+
+    /// A single save with no suspension between the final model checks and commit.
+    func deleteInvalid(_ rows: [HistoryRow], single: Bool,
+                       save: (ModelContext) throws -> Void = { try $0.save() }) throws -> (Int, HistoryItemSnapshot?) {
+        guard initialLoadSucceeded, !rows.isEmpty, !single || rows.count == 1 else { return (0, nil) }
+        let expected = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        let type = ClipboardContentType.fileURL.rawValue
+        let descriptor = FetchDescriptor<HistoryItem>(predicate: #Predicate { $0.contentType == type })
+        var removed = Set<UUID>()
+        var snapshot: HistoryItemSnapshot?
+        do {
+            for item in try modelContext.fetch(descriptor) {
+                guard let row = expected[item.id], row.canBeInvalid, !isSavingCopy(row),
+                      single || !row.isProtected, item.formatsData == nil, HistoryRow(item: item) == row else { continue }
+                if single { snapshot = HistoryItemSnapshot(item: item) }
+                removed.insert(item.id)
+                modelContext.delete(item)
+            }
+            guard !removed.isEmpty else { return (0, nil) }
+            try save(modelContext)
+            store.remove(ids: removed)
+            return (removed.count, snapshot)
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
     // MARK: - Delete
 
     /// 删除一条记录。

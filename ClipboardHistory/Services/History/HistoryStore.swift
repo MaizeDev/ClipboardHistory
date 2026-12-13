@@ -31,6 +31,8 @@ final class HistoryStore {
     @ObservationIgnored
     private let modelContext: ModelContext
 
+    @ObservationIgnored var onChange: ((Set<UUID>) -> Void)?
+
     init(modelContext: ModelContext) {
         self.modelContext = modelContext
     }
@@ -73,6 +75,7 @@ final class HistoryStore {
             ?? rows.endIndex
 
         rows.insert(row, at: index)
+        onChange?([row.id])
     }
 
     func remove(ids: Set<UUID>) {
@@ -81,14 +84,18 @@ final class HistoryStore {
         }
 
         rows.removeAll { ids.contains($0.id) }
+        onChange?(ids)
     }
 
     func removeAll() {
+        let ids = Set(rows.map(\.id))
         rows = []
+        onChange?(ids)
     }
 
     /// 重新读取指定记录的状态（比如固定、收藏发生了变化）。时间没变，所以不需要重新排序。
     func refresh(ids: [UUID]) {
+        defer { if !ids.isEmpty { onChange?(Set(ids)) } }
         for id in ids {
             guard let index = rows.firstIndex(where: { $0.id == id }) else {
                 continue
