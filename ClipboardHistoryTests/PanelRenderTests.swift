@@ -36,6 +36,22 @@ final class PanelRenderTests: XCTestCase {
         withExtendedLifetime(window) {}
     }
 
+    func testHistoryWindowClipsTheEntireSurface() throws {
+        let container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let manager = HistoryManager(modelContainer: container)
+        let panel = HistoryPanel(
+            cleanup: InvalidCleanup(manager: manager), store: manager.store, preferences: AppPreferences(),
+            onDelete: { _ in nil }, onRestore: { _ in false }, onTogglePin: { _ in },
+            onToggleFavorite: { _ in }, onChoose: { _, _ in false }
+        )
+        panel.contentView?.layoutSubtreeIfNeeded()
+        let layer = try XCTUnwrap(panel.contentView?.layer)
+        XCTAssertTrue(layer.masksToBounds)
+        XCTAssertEqual(layer.cornerCurve, .continuous)
+        XCTAssertEqual(layer.cornerRadius, SpotlightTheme.panelRadius)
+        XCTAssertTrue(panel.hasShadow)
+    }
+
     func testPanelAndSettingsFit() throws {
         let name = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))

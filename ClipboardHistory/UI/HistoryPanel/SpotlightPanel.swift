@@ -8,7 +8,7 @@ struct SpotlightPanel<Content: View>: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: SpotlightTheme.panelRadius, style: .continuous)
-        let panel = content.padding(SpotlightTheme.panelPadding).clipShape(shape)
+        let panel = content.padding(SpotlightTheme.panelPadding)
         if reduceTransparency || !preferences.useGlass {
             panel.background(Color(nsColor: .windowBackgroundColor), in: shape)
                 .overlay(shape.strokeBorder(SpotlightTheme.separator))
