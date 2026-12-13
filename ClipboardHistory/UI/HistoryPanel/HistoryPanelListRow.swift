@@ -13,10 +13,10 @@ struct HistoryPanelListRow: View {
 
     let item: HistoryRow
     let isSelected: Bool
+    let isHovered: Bool
     let referenceDate: Date
     let shortcutNumber: Int?
 
-    @State private var isHovered = false
     @State private var status = FileAvailability()
     private var missing: Set<Int> { status.missing }
 
@@ -72,7 +72,6 @@ struct HistoryPanelListRow: View {
                 .fill(isSelected ? SpotlightTheme.rowSelected : isHovered ? SpotlightTheme.rowHover : .clear)
         }
         .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title)，\(item.sourceAppName)，\(item.type.displayName)，\(summary)")

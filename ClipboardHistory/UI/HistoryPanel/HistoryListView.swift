@@ -15,6 +15,8 @@ struct HistoryListView: View {
     @Binding
     private var selectedItemID: UUID?
 
+    @State private var hoveredItemID: UUID?
+
     /// 用户还没有手动操作（方向键、点击、固定、收藏、删除）时为 true。
     /// 此时选中项始终跟随列表最上面一条：
     /// 刚复制完就打开面板、新内容稍后才被记录进来，也会自动选中最新的一条。
@@ -196,12 +198,20 @@ struct HistoryListView: View {
                             HistoryPanelListRow(
                                 item: item,
                                 isSelected: selectedItemID == item.id,
+                                isHovered: hoveredItemID == item.id,
                                 referenceDate: context.date,
                                 shortcutNumber: index < 9 ? index + 1 : nil
                             )
                             .overlay {
                                 RowDragSourceView(
                                     item: item,
+                                    onHover: { inside in
+                                        if inside {
+                                            hoveredItemID = item.id
+                                        } else if hoveredItemID == item.id {
+                                            hoveredItemID = nil
+                                        }
+                                    },
                                     onSelect: {
                                         selectFromPointer(item)
                                         panel.inspectFile(item, explicit: false)
@@ -249,6 +259,7 @@ struct HistoryListView: View {
                     .padding(.bottom, 8)
                 }
                 .modifier(PanelScrollIndicator())
+                .onDisappear { hoveredItemID = nil }
                 .onChange(of: selectedItemID) {
                     guard let selectedItemID else {
                         return
