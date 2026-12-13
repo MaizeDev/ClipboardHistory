@@ -22,7 +22,7 @@ struct SpotlightFilterBar<Tag: Hashable>: View {
                         Text(chip.title)
                     }
                     .font(SpotlightTheme.chipFont)
-                    .foregroundStyle(on ? Color.white : SpotlightTheme.secondary)
+                    .foregroundStyle(on ? Color.primary : SpotlightTheme.secondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: SpotlightTheme.chipHeight)
                     .background(
@@ -32,6 +32,7 @@ struct SpotlightFilterBar<Tag: Hashable>: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .padding(.vertical, 8)

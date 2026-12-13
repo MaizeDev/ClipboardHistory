@@ -13,14 +13,13 @@ enum SpotlightTheme {
     static let chipRadius: CGFloat = 10
 
     // 颜色
-    static let panelFill = Color(white: 0.125)
-    static let rowSelected = Color.white.opacity(0.14)
-    static let rowHover = Color.white.opacity(0.07)
-    static let chipFill = Color.white.opacity(0.10)
-    static let chipSelected = Color.white.opacity(0.22)
-    static let separator = Color.white.opacity(0.10)
-    static let secondary = Color.white.opacity(0.50)
-    static let tertiary = Color.white.opacity(0.30)
+    static let rowSelected = Color.accentColor.opacity(0.20)
+    static let rowHover = Color.primary.opacity(0.07)
+    static let chipFill = Color.primary.opacity(0.055)
+    static let chipSelected = Color.accentColor.opacity(0.22)
+    static let separator = Color(nsColor: .separatorColor)
+    static let secondary = Color.secondary
+    static let tertiary = Color(nsColor: .secondaryLabelColor)
 
     // 字体
     static let searchFont = Font.system(size: 22, weight: .regular)

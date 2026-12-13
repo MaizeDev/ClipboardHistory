@@ -31,7 +31,7 @@ struct HistoryPanelListRow: View {
                     }
                     Text(title)
                         .font(SpotlightTheme.titleFont)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
                     if item.isFavorite {
                         Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow)
@@ -42,7 +42,6 @@ struct HistoryPanelListRow: View {
                     .font(SpotlightTheme.subtitleFont)
                     .foregroundStyle(!missing.isEmpty ? .orange : SpotlightTheme.secondary)
                     .lineLimit(1)
-
                     .truncationMode(item.originalURLs.isEmpty || !missing.isEmpty ? .tail : .middle)
                     .help(displayPath ?? summary)
 

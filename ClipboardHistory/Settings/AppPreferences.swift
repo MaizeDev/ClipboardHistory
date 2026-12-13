@@ -45,6 +45,10 @@ final class AppPreferences {
 
     private static let defaultHistoryCount = 1_000
 
+    var useGlass: Bool {
+        didSet { defaults.set(useGlass, forKey: "useGlass") }
+    }
+
     var useAppGrid: Bool {
         didSet { defaults.set(useAppGrid, forKey: "useAppGrid") }
     }
@@ -134,6 +138,7 @@ final class AppPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        useGlass = defaults.object(forKey: "useGlass") as? Bool ?? true
         useAppGrid = defaults.object(forKey: "useAppGrid") as? Bool ?? true
         previewMode = defaults.string(forKey: "previewMode").flatMap(PanelPreviewMode.init) ?? .automatic
         screenshotFolder = defaults.string(forKey: "screenshotFolder").map { URL(fileURLWithPath: $0) }

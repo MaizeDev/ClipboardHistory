@@ -78,7 +78,6 @@ struct HistoryPanelContentView: View {
         .environment(viewState)
         .environment(preferences)
         .onChange(of: preferences.previewMode) { viewState.previewOverride = nil }
-        .preferredColorScheme(.dark)
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 if let noticeMessage = viewState.noticeMessage {
@@ -229,7 +228,7 @@ struct HistoryPanelContentView: View {
         .frame(height: 38)
         .scrollIndicators(.hidden)
         .padding(.horizontal, 8)
-        .background(SpotlightTheme.panelFill)
+        .background(SpotlightTheme.chipFill)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
