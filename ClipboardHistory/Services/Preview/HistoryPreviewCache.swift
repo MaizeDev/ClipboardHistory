@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import UniformTypeIdentifiers
 
 /// 卡片和搜索用到的“算一次就够”的数据缓存。
 ///
@@ -129,13 +130,15 @@ final class HistoryPreviewCache {
         if !bundleID.isEmpty,
            let applicationURL = NSWorkspace.shared.urlForApplication(
             withBundleIdentifier: bundleID
-           ) {
+           ), FileManager.default.fileExists(atPath: applicationURL.path) {
             icon = NSWorkspace.shared.icon(forFile: applicationURL.path)
-        } else {
+        } else if bundleID == ScreenshotSource.unidentified {
             icon = NSImage(
-                systemSymbolName: bundleID == ScreenshotSource.unidentified ? "camera.viewfinder" : "app",
+                systemSymbolName: "camera.viewfinder",
                 accessibilityDescription: fallbackDescription
             ) ?? NSImage()
+        } else {
+            icon = NSWorkspace.shared.icon(for: .applicationBundle)
         }
 
         iconCache.setObject(icon, forKey: key)
