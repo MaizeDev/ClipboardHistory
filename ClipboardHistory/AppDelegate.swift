@@ -121,8 +121,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onTogglePanel: { [weak panel] in
                 panel?.toggle()
             },
-            onOpenSettings: { [weak self] in
-                self?.openSettings()
+            onOpenSettings: { [weak self] page in
+                self?.openSettings(page: page)
             }
         )
 
@@ -262,7 +262,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 之前尝试过 `showSettingsWindow:`，但菜单栏应用（LSUIElement）不是
     /// 常规前台应用，selector 可能返回 true 却不出现任何窗口；
     /// 同时保留手工窗口也能避免和 SwiftUI `Settings` 场景出现两个设置窗口。
-    private func openSettings() {
+    private func openSettings(page: SettingsPage?) {
         guard let settingsWindowController else {
             Logger(
                 subsystem: Bundle.main.bundleIdentifier ?? "ClipboardHistory",
@@ -272,7 +272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        settingsWindowController.show()
+        settingsWindowController.show(page: page)
     }
 
     func applicationWillTerminate(

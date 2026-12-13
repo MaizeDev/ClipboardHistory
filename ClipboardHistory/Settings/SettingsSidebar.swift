@@ -7,6 +7,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case cleanup = "清理"
     case files = "文件与图片"
     case privacy = "隐私与权限"
+    case about = "关于"
 
     var id: Self { self }
     var symbol: String {
@@ -17,6 +18,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .cleanup: "trash"
         case .files: "photo.on.rectangle"
         case .privacy: "hand.raised"
+        case .about: "info.circle"
         }
     }
 }
@@ -34,7 +36,7 @@ struct SettingsSidebar: View {
         VStack(alignment: .leading, spacing: 22) {
             group("使用体验", [.general, .shortcuts])
             group("数据管理", [.history, .cleanup, .files])
-            group("隐私", [.privacy])
+            group("应用", [.privacy, .about])
             Spacer()
         }
         .padding(.horizontal, 12)

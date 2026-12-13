@@ -17,14 +17,14 @@ final class StatusBarController: NSObject {
     private let isRecordingPaused: () -> Bool
     private let onToggleRecordingPaused: () -> Void
     private let onTogglePanel: () -> Void
-    private let onOpenSettings: () -> Void
+    private let onOpenSettings: (SettingsPage?) -> Void
 
     init(
         access: RecordingAccess,
         isRecordingPaused: @escaping () -> Bool,
         onToggleRecordingPaused: @escaping () -> Void,
         onTogglePanel: @escaping () -> Void,
-        onOpenSettings: @escaping () -> Void
+        onOpenSettings: @escaping (SettingsPage?) -> Void
     ) {
         self.access = access
         self.statusItem = NSStatusBar.system.statusItem(
@@ -86,9 +86,9 @@ final class StatusBarController: NSObject {
         contextMenu.addItem(pauseMenuItem)
         contextMenu.addItem(.separator())
         contextMenu.addItem(settingsItem)
-        let guide = NSMenuItem(title: "使用引导…", action: #selector(openGuide), keyEquivalent: "")
-        guide.target = self
-        contextMenu.addItem(guide)
+        let about = NSMenuItem(title: "关于", action: #selector(openAbout), keyEquivalent: "")
+        about.target = self
+        contextMenu.addItem(about)
         contextMenu.addItem(.separator())
         contextMenu.addItem(quitItem)
     }
@@ -159,16 +159,16 @@ final class StatusBarController: NSObject {
 
     @objc
     private func toggleRecordingPaused() {
-        guard access.state == .started else { openGuide(); return }
+        guard access.state == .started else { access.showGuide(); return }
         onToggleRecordingPaused()
         refreshAppearance()
     }
 
-    @objc private func openGuide() { access.showGuide() }
+    @objc private func openAbout() { onOpenSettings(.about) }
 
     @objc
     private func openSettings() {
-        onOpenSettings()
+        onOpenSettings(nil)
     }
 
     @objc

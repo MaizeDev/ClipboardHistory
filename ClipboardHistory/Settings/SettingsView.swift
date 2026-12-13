@@ -69,6 +69,7 @@ struct SettingsView: View {
                     case .cleanup: cleanupSettings
                     case .files: fileSettings
                     case .privacy: privacySettings
+                    case .about: aboutSettings
                     }
                 }
                 .id(navigation.page)
@@ -314,6 +315,24 @@ struct SettingsView: View {
                     backupCountForClear = StoreBackup.backupCount()
                     isShowingClearConfirmation = true
                 }.disabled(cleanup?.available != true || cleanup?.deleting == true)
+            }
+        }
+    }
+
+    private var aboutSettings: some View {
+        Section {
+            HStack(spacing: 14) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable().frame(width: 64, height: 64).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("ClipboardHistory").font(.title2.bold())
+                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+                    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+                    Text("版本 \(version)（\(build)）").foregroundStyle(.secondary)
+                }
+            }
+            if let access {
+                Button("查看使用引导…", action: access.showGuide)
             }
         }
     }

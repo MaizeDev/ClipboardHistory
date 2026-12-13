@@ -52,6 +52,7 @@ Right-click the menu bar icon and choose **偏好设置…** (Preferences).
 | 清理 · Cleanup | Check missing files, schedule daily cleanup or clear history and optionally delete backups |
 | 文件与图片 · Files & Images | Show image paths, save small file copies, link a screenshot folder and identify screenshot sources |
 | 隐私与权限 · Privacy & Permissions | Check recording and system access, ignore apps or reopen the guide |
+| 关于 · About | View the version and build number or reopen the guide |
 
 ### Can I copy an item after the original moves?
 
