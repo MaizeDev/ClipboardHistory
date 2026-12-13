@@ -66,6 +66,7 @@ struct SettingsSidebar: View {
                 }
                 .buttonStyle(.plain)
                 .focused($focusedPage, equals: page)
+                .focusEffectDisabled()
                 .accessibilityAddTraits(selection == page ? .isSelected : [])
             }
         }
