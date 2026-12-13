@@ -23,6 +23,15 @@ final class HistoryPanel: NSPanel {
     private let viewState = HistoryPanelViewState()
     private var lastResignHideDate = Date.distantPast
     private var pendingNotice: String?
+    private var openingChangeCount = 0
+    private var closedAt = Date.distantPast
+
+    // A nonactivating panel leaves Xcode/WeChat frontmost. Exclude images
+    // copied before opening, and allow one polling interval after dismissal.
+    var mayBeScreenshotSource: Bool {
+        NSPasteboard.general.changeCount != openingChangeCount && !dragCoordinator.isDragging
+            && ((isVisible && isKeyWindow) || Date().timeIntervalSince(closedAt) < 0.55)
+    }
 
     private static let positionOffsetKey = "historyPanelPositionOffset"
 
@@ -266,6 +275,7 @@ final class HistoryPanel: NSPanel {
             return
         }
 
+        openingChangeCount = NSPasteboard.general.changeCount
         viewState.noteShown()
         positionOnPointerScreen()
         makeKeyAndOrderFront(nil)
@@ -286,6 +296,7 @@ final class HistoryPanel: NSPanel {
     }
 
     func hide() {
+        closedAt = Date()
         rememberPosition()
         orderOut(nil)
 

@@ -33,10 +33,15 @@ final class AppPreferences {
         static let ignoredApplications = "ignoredApplications"
         static let defaultCopyMode = "defaultCopyMode"
         static let historyRetentionDays = "historyRetentionDays"
+        static let inferPanelScreenshots = "inferPanelScreenshots"
         static let closePanelAfterDrag = "closePanelAfterDrag"
     }
 
     private static let defaultHistoryCount = 1_000
+
+    var inferPanelScreenshots: Bool {
+        didSet { defaults.set(inferPanelScreenshots, forKey: Key.inferPanelScreenshots) }
+    }
 
     var closePanelAfterDrag: Bool {
         didSet {
@@ -105,6 +110,7 @@ final class AppPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        inferPanelScreenshots = defaults.object(forKey: Key.inferPanelScreenshots) as? Bool ?? true
 
         closePanelAfterDrag = defaults.object(forKey: Key.closePanelAfterDrag) == nil
             ? true

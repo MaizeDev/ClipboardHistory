@@ -94,6 +94,7 @@ final class ClipboardMonitor {
     private var recentFrontmostBundleIDs: Set<String> = []
     private var activationObserver: NSObjectProtocol?
 
+    var panelCaptureContext: () -> Bool = { false }
     var onCapture: CaptureHandler?
 
     var isRunning: Bool {
@@ -196,7 +197,7 @@ final class ClipboardMonitor {
 
     // MARK: - Polling
 
-    private func checkPasteboard() {
+    func checkPasteboard() {
         // 每次轮询都要更新“最近出现过的前台应用”，
         // 让它始终只覆盖“上一次轮询到现在”这一小段时间，
         // 也就是这次复制可能发生的时间窗口。
@@ -300,8 +301,20 @@ final class ClipboardMonitor {
             []
         }
 
+        var sourceID = declaredBundleID
+        if content.type == .image {
+            sourceID = ScreenshotSource.imageSource(
+                declared: declaredBundleID,
+                hint: ScreenshotSource.hint(types: (pasteboard.types ?? []).map(\.rawValue), filename: nil),
+                panelActive: panelCaptureContext(),
+                fileCopy: pasteboard.types?.contains(.fileURL) == true,
+                ownID: Bundle.main.bundleIdentifier
+            )
+            if let sourceID, shouldIgnoreSourceApplication(sourceID) { return }
+        }
+        guard pasteboard.changeCount == currentChangeCount else { return }
         let source = resolveSourceApplication(
-            declaredBundleID: declaredBundleID,
+            declaredBundleID: sourceID,
             frontmostApplication: frontmostApplication
         )
 
@@ -399,6 +412,8 @@ final class ClipboardMonitor {
             )
         }
 
+        if declaredBundleID == "com.apple.screencaptureui" { return ("截屏", declaredBundleID) }
+        if declaredBundleID == ScreenshotSource.cleanShot { return ("CleanShot X", declaredBundleID) }
         return ("", declaredBundleID)
     }
 

@@ -97,6 +97,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         historyPanel = panel
+        monitor.panelCaptureContext = { [weak panel, weak preferences] in
+            preferences?.inferPanelScreenshots == true && panel?.mayBeScreenshotSource == true
+        }
         hotKeyManager = HotKeyManager(
             onTogglePanel: { [weak panel] in
                 panel?.toggle()

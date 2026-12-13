@@ -48,6 +48,8 @@ SOURCES=(
   "ClipboardHistory/Services/History/HistoryManager.swift"
   "ClipboardHistory/Services/History/HistoryStore.swift"
   "ClipboardHistory/Services/Clipboard/ClipboardMonitor.swift"
+  "ClipboardHistory/Services/Clipboard/ScreenshotSource.swift"
+  "ClipboardHistory/UI/HistoryPanel/RichTextPreviewConverter.swift"
   "ClipboardHistory/Services/Clipboard/ClipboardImageFile.swift"
   "ClipboardHistory/Services/Preview/FileThumbnailService.swift"
   "ClipboardHistory/Services/Preview/HistoryPreviewCache.swift"
