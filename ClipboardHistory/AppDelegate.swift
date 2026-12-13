@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var historyPanel: HistoryPanel?
     private var hotKeyManager: HotKeyManager?
     private var settingsWindowController: SettingsWindowController?
+    private var cleanupSchedule: CleanupSchedule?
     private var retentionTimer: Timer?
 
     func applicationDidFinishLaunching(
@@ -88,7 +89,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         historyManager = manager
         clipboardMonitor = monitor
 
-        let cleanup = InvalidCleanup(manager: manager)
+        let cleanup = InvalidCleanup(manager: manager, defaults: .standard)
+        cleanupSchedule = cleanup.schedule
+        cleanup.schedule.start(cleanup)
         let panel = HistoryPanel(
             cleanup: cleanup,
             store: manager.store,
@@ -253,6 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(
         _ notification: Notification
     ) {
+        cleanupSchedule?.stop()
         retentionTimer?.invalidate()
         retentionTimer = nil
 

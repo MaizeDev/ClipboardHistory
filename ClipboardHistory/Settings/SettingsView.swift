@@ -300,6 +300,7 @@ struct SettingsView: View {
     @ViewBuilder private var cleanupSettings: some View {
         if let cleanup, cleanup.available {
             CleanupSettings(cleanup: cleanup)
+            AutomatedCleanupSettings(cleanup: cleanup)
         } else {
             Text("历史数据库未成功加载，无法清理。")
         }

@@ -40,3 +40,56 @@ struct CleanupSettings: View {
         }
     }
 }
+
+struct AutomatedCleanupSettings: View {
+    let cleanup: InvalidCleanup
+    @State private var pendingDays = 0
+    @State private var affected = 0
+    @State private var confirming = false
+    private var schedule: CleanupSchedule { cleanup.schedule }
+
+    var body: some View {
+        Section {
+            Picker("自动清理失效记录", selection: Binding(get: { schedule.days }, set: propose)) {
+                ForEach(AppPreferences.retentionDayOptions, id: \.self) { days in
+                    Text(days == 0 ? "永不" : "失效满 \(days) 天").tag(days)
+                }
+            }.disabled(cleanup.checking || cleanup.deleting || !cleanup.hasChecked)
+            if schedule.days > 0 {
+                DatePicker("每日检查时间", selection: time, displayedComponents: .hourAndMinute)
+            }
+            if let result = schedule.lastResult {
+                LabeledContent("上次自动检查", value: result)
+            }
+        } header: { Text("定时清理") } footer: {
+            Text("从首次确认失效起算，恢复或无法确认时重新计时。退出期间不运行，下次启动或唤醒时最多补查一次。历史记录的条数和期限限制仍可能更早移除普通记录。")
+        }
+        .alert("改为失效满 \(pendingDays) 天后清理？", isPresented: $confirming) {
+            Button("取消", role: .cancel) {}
+            Button("更改期限") { schedule.configure(days: pendingDays, minute: schedule.minute) }
+        } message: {
+            Text("当前有 \(affected) 条记录已达到新期限。下次计划检查时会复查并清理，届时无法撤销。")
+        }
+    }
+
+    private func propose(_ days: Int) {
+        if days > 0 && (schedule.days == 0 || days < schedule.days) {
+            pendingDays = days
+            affected = cleanup.candidates.filter { cleanup.ledger.due($0, days: days, now: .now) }.count
+            confirming = true
+        } else {
+            schedule.configure(days: days, minute: schedule.minute)
+        }
+    }
+
+    private var time: Binding<Date> {
+        Binding {
+            Calendar.current.date(bySettingHour: schedule.minute / 60, minute: schedule.minute % 60,
+                                  second: 0, of: Date()) ?? Date()
+        } set: { date in
+            let calendar = Calendar.current
+            let minutes = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+            schedule.configure(days: schedule.days, minute: minutes)
+        }
+    }
+}

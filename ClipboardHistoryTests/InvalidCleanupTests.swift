@@ -5,14 +5,14 @@ import XCTest
 @MainActor
 final class InvalidCleanupTests: XCTestCase {
     private var container: ModelContainer!
-    private func makeCleanup(count: Int) throws -> InvalidCleanup {
+    private func makeCleanup(count: Int, defaults: UserDefaults? = nil) throws -> InvalidCleanup {
         container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         for _ in 0..<count {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             container.mainContext.insert(HistoryItem(contentData: Data(url.path.utf8), contentType: .fileURL))
         }
         try container.mainContext.save()
-        return InvalidCleanup(manager: HistoryManager(modelContainer: container))
+        return InvalidCleanup(manager: HistoryManager(modelContainer: container), defaults: defaults)
     }
 
     func testFrozenIDsRecheckedAndProtected() async throws {
@@ -76,5 +76,65 @@ final class InvalidCleanupTests: XCTestCase {
         panel.prepareForNextPresentation()
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertNil(panel.filePrompt)
+    }
+
+    func testAgeSurvivesRestartAndResetsOnProtectionOrUncertainty() async throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let cleanup = try makeCleanup(count: 3, defaults: defaults)
+        let now = Date()
+        let day = 86_400.0
+        await cleanup.refresh(now: now.addingTimeInterval(-2 * day))
+        let rows = cleanup.candidates
+        XCTAssertEqual(rows.count, 3)
+        let service = InvalidCleanup(manager: cleanup.manager, defaults: defaults)
+        XCTAssertTrue(service.ledger.due(rows[0], days: 1, now: now))
+        service.manager.setPinned(true, id: rows[0].id)
+        service.manager.setPinned(false, id: rows[0].id)
+        service.observe(rows[1], status: nil)
+        await service.schedule.run(service, at: now)
+        XCTAssertEqual(service.manager.store.rows.count, 3)
+        service.schedule.configure(days: 1, minute: 540, now: now)
+        await service.schedule.run(service, at: now)
+        XCTAssertEqual(service.manager.store.rows.count, 2)
+        XCTAssertNil(service.manager.store.item(id: rows[2].id))
+        await service.schedule.run(service, at: now.addingTimeInterval(day - 1))
+        XCTAssertEqual(service.manager.store.rows.count, 2)
+        await service.schedule.run(service, at: now.addingTimeInterval(day + 1))
+        XCTAssertTrue(service.manager.store.rows.isEmpty)
+    }
+
+    func testFiveThousandRowsWithoutBlockingMainActor() async throws {
+        let cleanup = try makeCleanup(count: 5000)
+        let task = Task { await cleanup.refresh() }
+        await Task.yield()
+        let started = ContinuousClock.now
+        try await Task.sleep(for: .milliseconds(10))
+        XCTAssertLessThan(started.duration(to: .now), .seconds(1))
+        await task.value
+        XCTAssertEqual(cleanup.candidates.count, 5000)
+    }
+
+    func testScheduleRestartsAndCatchesUpOnlyOnce() async throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let cleanup = try makeCleanup(count: 0, defaults: defaults)
+        let schedule = cleanup.schedule
+        XCTAssertEqual(schedule.days, 0)
+        XCTAssertEqual(schedule.minute, 540)
+        let now = Date()
+        schedule.configure(days: 7, minute: 765, now: now.addingTimeInterval(-4 * 86400))
+        let resumed = CleanupSchedule(defaults: defaults)
+        XCTAssertTrue(resumed.shouldRun(at: now))
+        XCTAssertEqual(resumed.minute, 765)
+        resumed.start(cleanup)
+        defer { resumed.stop() }
+        XCTAssertFalse(resumed.shouldRun(at: now))
+        XCTAssertFalse(CleanupSchedule(defaults: defaults).shouldRun(at: now))
+        resumed.configure(days: 0, minute: 765)
+        XCTAssertNil(resumed.next)
+        XCTAssertFalse(resumed.shouldRun(at: .distantFuture))
     }
 }
