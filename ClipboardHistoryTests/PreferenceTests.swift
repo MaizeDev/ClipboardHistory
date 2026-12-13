@@ -9,6 +9,8 @@ final class PreferenceTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: name) }
         let prefs = AppPreferences(defaults: defaults)
         XCTAssertNil(prefs.screenshotFolder)
+        XCTAssertFalse(prefs.useSystemScrollbars)
+        prefs.useSystemScrollbars = true
         XCTAssertFalse(prefs.keepFileCopies)
         XCTAssertTrue(prefs.useAppGrid && prefs.useGlass && prefs.animatePanel)
         XCTAssertTrue(prefs.inferPanelScreenshots && prefs.showImagePaths)
@@ -24,6 +26,7 @@ final class PreferenceTests: XCTestCase {
         let restored = AppPreferences(defaults: defaults)
         XCTAssertEqual(restored.previewMode, .never)
         XCTAssertFalse(restored.useAppGrid || restored.useGlass || restored.animatePanel)
+        XCTAssertTrue(restored.useSystemScrollbars)
         XCTAssertTrue(restored.keepFileCopies)
         XCTAssertFalse(restored.inferPanelScreenshots || restored.showImagePaths)
         XCTAssertEqual(restored.screenshotFolder?.path, prefs.screenshotFolder?.path)

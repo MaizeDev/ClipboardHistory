@@ -3,6 +3,22 @@ import XCTest
 
 @MainActor
 final class PanelStateTests: XCTestCase {
+    func testScrollThumbClampsBounceAndReachesBothEnds() {
+        let metrics = PanelScrollMetrics(content: 30000, viewport: 500, offset: 14750)
+        XCTAssertEqual(metrics.length, 26)
+        XCTAssertEqual(metrics.top + metrics.length / 2, 250)
+        XCTAssertEqual(metrics.scrollOffset(top: metrics.top), metrics.offset)
+        XCTAssertEqual(metrics.scrollOffset(top: -25), 0)
+        XCTAssertEqual(metrics.scrollOffset(top: 510), 29500)
+        XCTAssertEqual(PanelScrollMetrics(content: 400, viewport: 500, offset: 0).range, 0)
+        XCTAssertEqual(PanelScrollMetrics(content: 30000, viewport: 500, offset: -40).top, 6)
+        let bottom = PanelScrollMetrics(content: 30000, viewport: 500, offset: 30000)
+        XCTAssertEqual(bottom.top + bottom.length, 494)
+        let shortViewport = PanelScrollMetrics(content: 1000, viewport: 10, offset: 100)
+        XCTAssertEqual(shortViewport.length, 0)
+        XCTAssertEqual(shortViewport.travel, 0)
+    }
+
     func testNotchUsesTargetDisplayAndRequiresCameraHousing() {
         let screen = CGRect(x: -1600, y: 100, width: 1600, height: 1000)
         let size = CGSize(width: 680, height: 620)

@@ -6,6 +6,43 @@ import XCTest
 
 @MainActor
 final class PanelRenderTests: XCTestCase {
+    func testPreviewScrollbarSwitchPreservesReadingPosition() async throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let prefs = AppPreferences(defaults: defaults)
+        let preview = RichTextPreviewView(attributedString: NSAttributedString(
+            string: String(repeating: "预览中保留当前阅读位置\n", count: 300)
+        )).environment(prefs)
+        let host = NSHostingView(rootView: preview)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 260),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        // 让 SwiftUI 完成 AppKit 桥接和异步几何通知，再验证真实 NSScrollView。
+        try await Task.sleep(for: .milliseconds(100))
+        func scrollView(in view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView { return scroll }
+            return view.subviews.lazy.compactMap { scrollView(in: $0) }.first
+        }
+        let scroll = try XCTUnwrap(scrollView(in: host))
+        XCTAssertFalse(scroll.hasVerticalScroller)
+        XCTAssertGreaterThan(try XCTUnwrap(scroll.documentView).frame.height, scroll.contentSize.height)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 500))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let offset = scroll.contentView.bounds.minY
+        XCTAssertGreaterThan(offset, 0)
+        for useSystem in [true, false] {
+            prefs.useSystemScrollbars = useSystem
+            try await Task.sleep(for: .milliseconds(100))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertTrue(scrollView(in: host) === scroll)
+            XCTAssertEqual(scroll.hasVerticalScroller, useSystem)
+            XCTAssertEqual(scroll.contentView.bounds.minY, offset, accuracy: 1)
+        }
+        withExtendedLifetime(window) {}
+    }
+
     func testPanelAndSettingsFit() throws {
         let name = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))

@@ -45,6 +45,10 @@ final class AppPreferences {
 
     private static let defaultHistoryCount = 1_000
 
+    var useSystemScrollbars: Bool {
+        didSet { defaults.set(useSystemScrollbars, forKey: "useSystemScrollbars") }
+    }
+
     var animatePanel: Bool {
         didSet { defaults.set(animatePanel, forKey: "animatePanel") }
     }
@@ -142,6 +146,7 @@ final class AppPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        useSystemScrollbars = defaults.bool(forKey: "useSystemScrollbars")
         animatePanel = defaults.object(forKey: "animatePanel") as? Bool ?? true
         useGlass = defaults.object(forKey: "useGlass") as? Bool ?? true
         useAppGrid = defaults.object(forKey: "useAppGrid") as? Bool ?? true
