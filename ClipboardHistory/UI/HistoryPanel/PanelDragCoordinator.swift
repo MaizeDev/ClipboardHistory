@@ -73,7 +73,7 @@ final class PanelDragCoordinator: NSObject, NSDraggingSource {
         }
 
         isDragging = false
-        tempFileStore.cleanupAfterDrag()
+        tempFileStore.cleanupAfterDrag(succeeded: operation != [])
 
         if operation != [] && preferences.closePanelAfterDrag {
             panel?.finishSuccessfulDrag()

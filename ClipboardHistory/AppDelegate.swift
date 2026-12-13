@@ -143,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak manager] _ in
             MainActor.assumeIsolated {
                 manager?.cleanupIfNeeded()
+                DragTempFileStore.shared.cleanupExpiredFiles()
             }
         }
 

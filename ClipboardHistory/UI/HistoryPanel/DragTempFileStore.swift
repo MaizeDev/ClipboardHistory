@@ -16,9 +16,9 @@ final class DragTempFileStore {
     private let maximumAge: TimeInterval = 60 * 60
     private var filesCreatedForActiveDrag: Set<URL> = []
 
-    init(fileManager: FileManager = .default) {
+    init(fileManager: FileManager = .default, directory: URL? = nil) {
         self.fileManager = fileManager
-        directoryURL = fileManager.temporaryDirectory
+        directoryURL = directory ?? fileManager.temporaryDirectory
             .appendingPathComponent("ClipboardHistory-Drag", isDirectory: true)
     }
 
@@ -44,8 +44,9 @@ final class DragTempFileStore {
         }
     }
 
-    func cleanupAfterDrag(now: Date = .now) {
-        for url in filesCreatedForActiveDrag {
+    // Some drop targets read the URL asynchronously, after the session ends.
+    func cleanupAfterDrag(succeeded: Bool, now: Date = .now) {
+        for url in filesCreatedForActiveDrag where !succeeded {
             try? fileManager.removeItem(at: url)
         }
         filesCreatedForActiveDrag.removeAll()
@@ -61,7 +62,7 @@ final class DragTempFileStore {
             return
         }
 
-        for url in contents {
+        for url in contents where !filesCreatedForActiveDrag.contains(url) {
             let values = try? url.resourceValues(forKeys: [.contentModificationDateKey])
             let modificationDate = values?.contentModificationDate ?? .distantPast
             guard now.timeIntervalSince(modificationDate) > maximumAge else {
