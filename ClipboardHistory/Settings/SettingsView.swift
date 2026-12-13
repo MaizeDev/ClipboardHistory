@@ -49,6 +49,7 @@ struct SettingsView: View {
     @State
     private var pendingRetentionDeletionCount = 0
 
+    var cleanup: InvalidCleanup?
     @Bindable var navigation = SettingsNavigation()
 
     var body: some View {
@@ -297,12 +298,17 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var cleanupSettings: some View {
+        if let cleanup, cleanup.available {
+            CleanupSettings(cleanup: cleanup)
+        } else {
+            Text("历史数据库未成功加载，无法清理。")
+        }
         Section("清空全部历史") {
             LabeledContent("包括固定和收藏的记录") {
                 Button("清空全部历史…", role: .destructive) {
                     backupCountForClear = StoreBackup.backupCount()
                     isShowingClearConfirmation = true
-                }
+                }.disabled(cleanup?.available != true || cleanup?.deleting == true)
             }
         }
     }

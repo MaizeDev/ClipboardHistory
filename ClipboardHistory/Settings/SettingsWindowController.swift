@@ -12,6 +12,7 @@ final class SettingsWindowController {
     private let windowController: NSWindowController
 
     init(
+        cleanup: InvalidCleanup,
         preferences: AppPreferences,
         onClearHistory: @escaping (_ includeBackups: Bool) -> Void,
         unprotectedItemCount: @escaping () -> Int,
@@ -22,7 +23,8 @@ final class SettingsWindowController {
                 preferences: preferences,
                 onClearHistory: onClearHistory,
                 unprotectedItemCount: unprotectedItemCount,
-                expiredItemCount: expiredItemCount
+                expiredItemCount: expiredItemCount,
+                cleanup: cleanup
             )
         )
 

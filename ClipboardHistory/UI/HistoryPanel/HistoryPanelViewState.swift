@@ -30,7 +30,49 @@ final class HistoryPanelViewState {
     var selectedSection = HistoryPanelSection.history
     var selectedTypeFilter = HistoryPanelTypeFilter.all
     var selectedAppBundleID: String?
-    var selectedItemID: UUID?
+    var selectedItemID: UUID? {
+        didSet {
+            if oldValue != selectedItemID { cancelInspection(); dismissedID = nil }
+        }
+    }
+    var cleanup: InvalidCleanup?
+    var filePrompt: FilePrompt?
+    private var dismissedID: UUID?
+    @ObservationIgnored private var inspection: Task<Void, Never>?
+
+    func cancelInspection() {
+        inspection?.cancel()
+        inspection = nil
+    }
+
+    func dismissPrompt() {
+        guard cleanup?.deleting != true else { return }
+        dismissedID = filePrompt?.row.id
+        filePrompt = nil
+        requestSearchFocus()
+    }
+
+    func inspectFile(_ row: HistoryRow, explicit: Bool) {
+        guard row.type == .fileURL, let cleanup, cleanup.available, filePrompt == nil,
+              explicit || dismissedID != row.id else { return }
+        cancelInspection()
+        inspection = Task { [weak self] in
+            // Let a second click or a new selection supersede a single click.
+            if !explicit { try? await Task.sleep(for: .milliseconds(180)) }
+            guard !Task.isCancelled else { return }
+            let result = await cleanup.inspect(row)
+            guard let self, !Task.isCancelled, self.filePrompt == nil else { return }
+            if result?.isInvalid == true {
+                self.filePrompt = FilePrompt(row: row, uncertain: false)
+            } else if explicit {
+                if result == nil || result?.uncertain.isEmpty == false || !row.canBeInvalid {
+                    self.filePrompt = FilePrompt(row: row, uncertain: true)
+                } else {
+                    self.showNotice("文件未完全失效，请重新尝试复制。")
+                }
+            }
+        }
+    }
     var previewOverride: Bool?
 
     func showsPreview(_ mode: PanelPreviewMode) -> Bool {
@@ -143,6 +185,9 @@ final class HistoryPanelViewState {
     /// 浮窗关闭时调用，让下一次打开时是一个干净的界面。
     /// 注意：不清除可撤销的删除，它们由自己的计时器过期。
     func prepareForNextPresentation() {
+        cancelInspection()
+        filePrompt = nil
+        dismissedID = nil
         searchText = ""
         selectedSection = .history
         selectedTypeFilter = .all

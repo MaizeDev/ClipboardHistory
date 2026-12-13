@@ -74,8 +74,14 @@ final class PanelRenderTests: XCTestCase {
         try check(panel, size, "detail")
         state.selectedTypeFilter = .app
         try check(panel, size, "apps")
+        let cleanup = InvalidCleanup(manager: HistoryManager(modelContainer: container))
+        let file = HistoryItem(contentData: Data("/tmp/项目报价.pdf".utf8), contentType: .fileURL)
+        state.cleanup = cleanup
+        state.filePrompt = FilePrompt(row: HistoryRow(item: file), uncertain: false)
+        try check(panel, size, "dialog")
+        state.prepareForNextPresentation()
         let navigation = SettingsNavigation()
-        let settings = SettingsView(preferences: prefs, onClearHistory: { _ in }, unprotectedItemCount: { 0 }, expiredItemCount: { _ in 0 }, navigation: navigation)
+        let settings = SettingsView(preferences: prefs, onClearHistory: { _ in }, unprotectedItemCount: { 0 }, expiredItemCount: { _ in 0 }, cleanup: cleanup, navigation: navigation)
         for page in SettingsPage.allCases {
             navigation.page = page
             try check(settings, CGSize(width: 800, height: 580), page.rawValue)

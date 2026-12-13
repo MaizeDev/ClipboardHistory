@@ -55,4 +55,26 @@ final class InvalidCleanupTests: XCTestCase {
         XCTAssertTrue(cleanup.candidates.isEmpty)
         XCTAssertTrue(manager.store.rows.isEmpty)
     }
+
+    func testPromptCountsAndDismissal() async throws {
+        let cleanup = try makeCleanup(count: 3)
+        let panel = HistoryPanelViewState()
+        panel.cleanup = cleanup
+        let rows = cleanup.manager.store.rows
+        panel.selectedItemID = rows[0].id
+        XCTAssertNil(panel.filePrompt)
+        await cleanup.refresh()
+        panel.inspectFile(rows[0], explicit: true)
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(panel.filePrompt?.others(in: cleanup.candidates), 2)
+        panel.dismissPrompt()
+        panel.inspectFile(rows[0], explicit: false)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertNil(panel.filePrompt)
+        panel.selectedItemID = rows[1].id
+        panel.inspectFile(rows[1], explicit: false)
+        panel.prepareForNextPresentation()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertNil(panel.filePrompt)
+    }
 }

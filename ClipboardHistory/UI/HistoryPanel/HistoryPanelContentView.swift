@@ -89,6 +89,13 @@ struct HistoryPanelContentView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
         }
+        .disabled(viewState.filePrompt != nil)
+        .accessibilityHidden(viewState.filePrompt != nil)
+        .overlay {
+            if let prompt = viewState.filePrompt, let cleanup = viewState.cleanup {
+                FileCleanupDialog(prompt: prompt, panel: viewState, cleanup: cleanup).id(prompt.id)
+            }
+        }
         .animation(
             reduceMotion ? nil : .snappy(duration: 0.25),
             value: viewState.undoCount > 0
@@ -114,7 +121,7 @@ struct HistoryPanelContentView: View {
                 onToggleFavorite: onToggleFavorite,
                 onChoose: onChoose,
                 onCopyFailure: { item in
-                    viewState.showNotice(copyFailureMessage(for: item))
+                    copyFailed(item)
                 },
                 onClose: onClose,
                 onBeginDrag: onBeginDrag,
@@ -218,11 +225,19 @@ struct HistoryPanelContentView: View {
         }
 
         guard onChoose(selectedDetailItem, mode) else {
-            viewState.showNotice(copyFailureMessage(for: selectedDetailItem))
+            copyFailed(selectedDetailItem)
             return
         }
 
         onClose()
+    }
+
+    private func copyFailed(_ item: HistoryRow) {
+        if item.type == .fileURL, viewState.cleanup?.available == true {
+            viewState.inspectFile(item, explicit: true)
+        } else {
+            viewState.showNotice(copyFailureMessage(for: item))
+        }
     }
 
     private func copyFailureMessage(for item: HistoryRow) -> String {

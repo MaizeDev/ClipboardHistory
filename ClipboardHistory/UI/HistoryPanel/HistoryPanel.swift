@@ -48,6 +48,7 @@ final class HistoryPanel: NSPanel {
     private var dragCoordinator: PanelDragCoordinator!
 
     init(
+        cleanup: InvalidCleanup,
         store: HistoryStore,
         preferences: AppPreferences,
         onDelete: @escaping (HistoryRow) -> HistoryItemSnapshot?,
@@ -80,6 +81,7 @@ final class HistoryPanel: NSPanel {
             preferences: preferences
         )
 
+        viewState.cleanup = cleanup
         configureWindow()
         configureContent(store: store)
     }
@@ -93,6 +95,19 @@ final class HistoryPanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if viewState.filePrompt != nil {
+            if event.type == .keyDown {
+                guard !event.isARepeat else { return }
+                switch event.keyCode {
+                case 53, 36, 76: viewState.dismissPrompt()
+                case 48, 49: super.sendEvent(event)
+                default: break
+                }
+            } else {
+                super.sendEvent(event)
+            }
+            return
+        }
         // Do not reflow the list between mouseDown and the start of a drag.
         if event.type == .leftMouseDown {
             if event.locationInWindow.y >= frame.height - SpotlightTheme.panelPadding - 40,
@@ -451,7 +466,8 @@ final class HistoryPanel: NSPanel {
                 self?.hide()
             },
             onBeginDrag: { [weak self] row, event, sourceView in
-                self?.dragCoordinator.beginDrag(
+                self?.viewState.cancelInspection()
+                return self?.dragCoordinator.beginDrag(
                     row: row,
                     event: event,
                     sourceView: sourceView

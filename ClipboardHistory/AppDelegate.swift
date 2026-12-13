@@ -88,7 +88,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         historyManager = manager
         clipboardMonitor = monitor
 
+        let cleanup = InvalidCleanup(manager: manager)
         let panel = HistoryPanel(
+            cleanup: cleanup,
             store: manager.store,
             preferences: preferences,
             onDelete: { [weak manager] row in
@@ -124,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         let settingsController = SettingsWindowController(
+            cleanup: cleanup,
             preferences: preferences,
             onClearHistory: { [weak self] includeBackups in
                 self?.clearHistory(includingBackups: includeBackups)

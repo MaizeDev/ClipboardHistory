@@ -7,6 +7,7 @@ import SwiftUI
 
 struct HistoryListView: View {
 
+    @Environment(HistoryPanelViewState.self) private var panel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(HistoryStore.self)
     private var store
@@ -126,8 +127,14 @@ struct HistoryListView: View {
         .onAppear {
             reconcileSelection(in: visibleIDs)
         }
-        .onChange(of: visibleIDs) {
-            reconcileSelection(in: visibleIDs)
+        .onChange(of: visibleIDs) { old, current in
+            if !followsTopItem, let selectedItemID, !current.contains(selectedItemID),
+               let index = old.firstIndex(of: selectedItemID) {
+                let remaining = Set(current)
+                self.selectedItemID = old.dropFirst(index).first(where: remaining.contains)
+                    ?? old.prefix(index).last(where: remaining.contains)
+            }
+            reconcileSelection(in: current)
         }
         .onChange(of: searchText) {
             // 搜索词变化（输入或清空）后，高亮回到第一条结果。
@@ -197,6 +204,7 @@ struct HistoryListView: View {
                                     item: item,
                                     onSelect: {
                                         selectFromPointer(item)
+                                        panel.inspectFile(item, explicit: false)
                                     },
                                     onDoubleClick: {
                                         selectFromPointer(item)
