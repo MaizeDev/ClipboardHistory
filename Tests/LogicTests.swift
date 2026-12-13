@@ -48,6 +48,7 @@ struct LogicTests {
         testClipboardImageFile()
         testStoredFormats()
         try testHistorySearch()
+        try testDelayedMetadata()
         try testHistoryManager()
         try testRestore()
 
@@ -238,6 +239,38 @@ struct LogicTests {
     }
 
     // MARK: - 历史记录
+
+    private static func testDelayedMetadata() throws {
+        let container = try makeContainer()
+        let manager = HistoryManager(modelContainer: container)
+        let bytes = Data([0, 1])
+        let path = URL(fileURLWithPath: "/tmp/test-shot.png")
+        let format = HistoryFiles.pathFormat(path)
+        func capture(_ time: Date) -> ClipboardCapture {
+            ClipboardCapture(contentData: bytes, contentType: .image,
+                             sourceAppName: "Test", sourceBundleID: "test.app",
+                             contentHash: HistoryItem.generateContentHash(data: bytes, type: .image),
+                             formatsData: nil, capturedAt: time)
+        }
+        let time = Date.now
+        let newer = time.addingTimeInterval(1)
+        guard case let .inserted(item) = manager.add(capture: capture(time)) else {
+            return expect(false, "图片测试记录应可保存")
+        }
+        let id = item.id
+        manager.add(capture: capture(newer))
+        manager.attachMetadata([format], id: id, capturedAt: time)
+        expect(manager.store.rows.first?.imageURL == nil, "迟到的匹配不能覆盖同图的新记录")
+        manager.attachMetadata([format], id: id, capturedAt: newer, source: ("CleanShot X", ScreenshotSource.cleanShot))
+        expect(manager.store.reload(), "图片路径应能从持久层重载")
+        expectEqual(manager.store.rows.first?.imageURL, path, "路径不能丢失")
+        expectEqual(manager.store.rows.first?.sourceBundleID, ScreenshotSource.cleanShot, "匹配后更新来源")
+        expectEqual(HistorySearch.filter(manager.store.rows, query: "shot.png", fullText: { _ in nil }).count,
+                    1, "已关联图片可按文件名查找")
+        _ = manager.delete(id: id)
+        manager.attachMetadata([format], id: id, capturedAt: newer)
+        expect(manager.store.rows.isEmpty, "异步任务不能复活已删除的记录")
+    }
 
     private static func testHistoryManager() throws {
         let container = try makeContainer()
