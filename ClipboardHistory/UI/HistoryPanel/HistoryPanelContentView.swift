@@ -10,6 +10,8 @@ import SwiftUI
 enum HistoryPanelLayout {
     static let width: CGFloat = 680
     static let height: CGFloat = 620
+    static let focusedListWidth: CGFloat = 276
+    static let detailDividerWidth: CGFloat = 1
     static let headerDragInset: CGFloat = 0
     static let headerDragMaxX: CGFloat = .greatestFiniteMagnitude
     static let headerDragEdgeHeight: CGFloat = 10
@@ -26,6 +28,7 @@ struct HistoryPanelContentView: View {
     let onToggleFavorite: (HistoryRow) -> Void
     let onChoose: (HistoryRow, ClipboardCopyMode) -> Bool
     let onClose: () -> Void
+    let onBeginDrag: (HistoryRow, NSEvent, NSView) -> Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(HistoryStore.self) private var store
@@ -71,12 +74,17 @@ struct HistoryPanelContentView: View {
                             viewState.showNotice(copyFailureMessage(for: item))
                         },
                         onClose: onClose,
+                        onBeginDrag: onBeginDrag,
                         isListFocused: viewState.isListFocused,
                         onFocusList: { viewState.focusList() }
                     )
                     .id(viewState.presentationID)
                     .environment(viewState)
-                    .frame(width: viewState.isListFocused ? 276 : nil)
+                    .frame(
+                        width: viewState.isListFocused
+                            ? HistoryPanelLayout.focusedListWidth
+                            : nil
+                    )
                     .frame(maxWidth: viewState.isListFocused ? nil : .infinity)
 
                     if viewState.isListFocused {
@@ -283,7 +291,8 @@ private struct PanelNoticeBanner: View {
         onTogglePin: { _ in },
         onToggleFavorite: { _ in },
         onChoose: { _, _ in true },
-        onClose: {}
+        onClose: {},
+        onBeginDrag: { _, _, _ in false }
     )
     .environment(HistoryStore(modelContext: container.mainContext))
     .padding(40)

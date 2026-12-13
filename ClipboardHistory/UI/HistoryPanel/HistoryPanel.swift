@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import QuartzCore
 import SwiftUI
 
 @MainActor
@@ -35,6 +36,7 @@ final class HistoryPanel: NSPanel {
     private let onToggleFavorite: (HistoryRow) -> Void
     private let onChoose: (HistoryRow, ClipboardCopyMode) -> Bool
     private let preferences: AppPreferences
+    private var dragCoordinator: PanelDragCoordinator!
 
     init(
         store: HistoryStore,
@@ -63,6 +65,12 @@ final class HistoryPanel: NSPanel {
             defer: false
         )
 
+        dragCoordinator = PanelDragCoordinator(
+            panel: self,
+            store: store,
+            preferences: preferences
+        )
+
         configureWindow()
         configureContent(store: store)
     }
@@ -76,10 +84,13 @@ final class HistoryPanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
-        // 点击任何地方，先把焦点放回搜索框；
-        // 如果点的是卡片，卡片的点击回调随后会把焦点切到列表。
+        // 只有在搜索栏、分类栏或列表区域点击时才将键盘焦点切回搜索框。
+        // 右侧详情区由列表焦点状态控制显示；若在这里先 focusSearch()，
+        // SwiftUI 会在鼠标按下分发前移除详情区，按钮收不到后续 mouseUp。
         if event.type == .leftMouseDown {
-            viewState.focusSearch()
+            if !isInDetailPane(event) {
+                viewState.focusSearch()
+            }
 
             if isInDragRegion(event) {
                 if event.clickCount == 2 {
@@ -174,6 +185,21 @@ final class HistoryPanel: NSPanel {
 
     /// 顶部标题栏（除关闭按钮外）是拖动区域。
     /// 浮窗是无边框窗口，内容又是 SwiftUI，直接拖窗口背景不起作用，所以单独处理。
+    private func isInDetailPane(_ event: NSEvent) -> Bool {
+        guard viewState.isListFocused else {
+            return false
+        }
+
+        // SwiftUI lays out the detail pane to the right of the fixed-width list
+        // and its one-point divider. Use the event's window coordinates so this
+        // stays correct regardless of the panel's screen position.
+        let detailLeadingX = SpotlightTheme.panelPadding
+            + HistoryPanelLayout.focusedListWidth
+            + HistoryPanelLayout.detailDividerWidth
+        return event.locationInWindow.x >= detailLeadingX
+            && event.locationInWindow.x <= frame.width
+    }
+
     private func isInDragRegion(_ event: NSEvent) -> Bool {
         let point = event.locationInWindow
 
@@ -274,6 +300,10 @@ final class HistoryPanel: NSPanel {
     }
 
     func toggle() {
+        guard !dragCoordinator.isDragging else {
+            return
+        }
+
         if isVisible {
             hide()
             return
@@ -290,11 +320,50 @@ final class HistoryPanel: NSPanel {
     override func resignKey() {
         super.resignKey()
 
-        guard isVisible else {
+        guard isVisible, !dragCoordinator.isDragging else {
             return
         }
 
         lastResignHideDate = Date()
+        hide()
+    }
+
+    // MARK: - External drag presentation
+
+    func beginDragPresentation() {
+        guard isVisible else {
+            return
+        }
+
+        ignoresMouseEvents = true
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.16
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.dragCoordinator.isDragging else {
+                    return
+                }
+            }
+        }
+    }
+
+    func restoreAfterDrag() {
+        ignoresMouseEvents = false
+
+        // 窗口始终没有 orderOut，因此直接沿用同一窗口做打开动画。
+        // 不 makeKey、不激活 App，避免抢回拖放目标应用的焦点。
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.16
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            animator().alphaValue = 1
+        }
+    }
+
+    func finishSuccessfulDrag() {
+        ignoresMouseEvents = false
+        alphaValue = 1
         hide()
     }
 
@@ -359,6 +428,13 @@ final class HistoryPanel: NSPanel {
             onChoose: onChoose,
             onClose: { [weak self] in
                 self?.hide()
+            },
+            onBeginDrag: { [weak self] row, event, sourceView in
+                self?.dragCoordinator.beginDrag(
+                    row: row,
+                    event: event,
+                    sourceView: sourceView
+                ) ?? false
             }
         )
         .environment(store)

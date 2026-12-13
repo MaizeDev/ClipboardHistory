@@ -33,9 +33,20 @@ final class AppPreferences {
         static let ignoredApplications = "ignoredApplications"
         static let defaultCopyMode = "defaultCopyMode"
         static let historyRetentionDays = "historyRetentionDays"
+        static let closePanelAfterDrag = "closePanelAfterDrag"
     }
 
     private static let defaultHistoryCount = 1_000
+
+    var closePanelAfterDrag: Bool {
+        didSet {
+            guard oldValue != closePanelAfterDrag else {
+                return
+            }
+
+            defaults.set(closePanelAfterDrag, forKey: Key.closePanelAfterDrag)
+        }
+    }
 
     var defaultCopyMode: ClipboardCopyMode {
         didSet {
@@ -94,6 +105,10 @@ final class AppPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+
+        closePanelAfterDrag = defaults.object(forKey: Key.closePanelAfterDrag) == nil
+            ? true
+            : defaults.bool(forKey: Key.closePanelAfterDrag)
 
         defaultCopyMode = ClipboardCopyMode(
             rawValue: defaults.string(forKey: Key.defaultCopyMode) ?? ""

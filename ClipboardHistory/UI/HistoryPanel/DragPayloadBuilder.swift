@@ -1,0 +1,81 @@
+//
+//  DragPayloadBuilder.swift
+//  ClipboardHistory
+//
+
+import AppKit
+
+@MainActor
+struct DragPayload {
+    let draggingItems: [NSDraggingItem]
+}
+
+@MainActor
+enum DragPayloadBuilder {
+
+    static func build(
+        item: HistoryItem,
+        mode: ClipboardCopyMode,
+        tempFileStore: DragTempFileStore = .shared
+    ) -> DragPayload? {
+        guard item.type != .unknown,
+              let preview = DragImageRenderer.image(for: item) else {
+            return nil
+        }
+
+        let pasteboardName = NSPasteboard.Name(
+            "ClipboardHistory.drag.\(UUID().uuidString)"
+        )
+        let pasteboard = NSPasteboard(name: pasteboardName)
+        // 复用正式复制路径来决定默认模式下应暴露哪些格式。
+        guard PasteService(pasteboard: pasteboard).copy(item: item, mode: mode) else {
+            return nil
+        }
+
+        var pasteboardItems = cloneItems(from: pasteboard)
+        pasteboard.clearContents()
+        pasteboard.releaseGlobally()
+
+        if item.type == .image {
+            guard let image = item.imageContent,
+                  let pngURL = tempFileStore.makePNGFile(for: image),
+                  let pngData = try? Data(contentsOf: pngURL) else {
+                return nil
+            }
+
+            let target = pasteboardItems.first ?? NSPasteboardItem()
+            target.setData(pngData, forType: .png)
+            target.setString(pngURL.absoluteString, forType: .fileURL)
+            pasteboardItems = [target]
+        }
+
+        guard !pasteboardItems.isEmpty else {
+            return nil
+        }
+
+        let draggingItems = pasteboardItems.map { pasteboardItem in
+            let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
+            draggingItem.setDraggingFrame(
+                NSRect(origin: .zero, size: preview.size),
+                contents: preview
+            )
+            return draggingItem
+        }
+
+        return DragPayload(draggingItems: draggingItems)
+    }
+
+    private static func cloneItems(from pasteboard: NSPasteboard) -> [NSPasteboardItem] {
+        (pasteboard.pasteboardItems ?? []).map { source in
+            let target = NSPasteboardItem()
+            for type in source.types {
+                if let data = source.data(forType: type) {
+                    target.setData(data, forType: type)
+                } else if let string = source.string(forType: type) {
+                    target.setString(string, forType: type)
+                }
+            }
+            return target
+        }
+    }
+}

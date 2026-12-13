@@ -62,6 +62,7 @@ struct HistoryListView: View {
     let onChoose: (HistoryRow, ClipboardCopyMode) -> Bool
     let onCopyFailure: (HistoryRow) -> Void
     let onClose: () -> Void
+    let onBeginDrag: (HistoryRow, NSEvent, NSView) -> Bool
     let isListFocused: Bool
     let onFocusList: () -> Void
 
@@ -79,6 +80,7 @@ struct HistoryListView: View {
         onChoose: @escaping (HistoryRow, ClipboardCopyMode) -> Bool,
         onCopyFailure: @escaping (HistoryRow) -> Void,
         onClose: @escaping () -> Void,
+        onBeginDrag: @escaping (HistoryRow, NSEvent, NSView) -> Bool,
         isListFocused: Bool,
         onFocusList: @escaping () -> Void
     ) {
@@ -95,6 +97,7 @@ struct HistoryListView: View {
         self.onChoose = onChoose
         self.onCopyFailure = onCopyFailure
         self.onClose = onClose
+        self.onBeginDrag = onBeginDrag
         self.isListFocused = isListFocused
         self.onFocusList = onFocusList
     }
@@ -188,19 +191,22 @@ struct HistoryListView: View {
                                 referenceDate: context.date,
                                 shortcutNumber: index < 9 ? index + 1 : nil
                             )
-                            .onTapGesture {
-                                followsTopItem = false
-                                selectedItemID = item.id
-                                onFocusList()
-                            }
-                            .simultaneousGesture(
-                                TapGesture(count: 2)
-                                    .onEnded {
-                                        followsTopItem = false
-                                        selectedItemID = item.id
+                            .overlay {
+                                RowDragSourceView(
+                                    item: item,
+                                    onSelect: {
+                                        selectFromPointer(item)
+                                    },
+                                    onDoubleClick: {
+                                        selectFromPointer(item)
                                         choose(item, mode: defaultCopyMode)
+                                    },
+                                    onBeginDrag: { row, event, sourceView in
+                                        selectFromPointer(row)
+                                        return onBeginDrag(row, event, sourceView)
                                     }
-                            )
+                                )
+                            }
                             .contextMenu {
                                 Button("复制", systemImage: "doc.on.clipboard") {
                                     choose(item, mode: defaultCopyMode)
@@ -475,6 +481,12 @@ struct HistoryListView: View {
         case .dismiss:
             onClose()
         }
+    }
+
+    private func selectFromPointer(_ item: HistoryRow) {
+        followsTopItem = false
+        selectedItemID = item.id
+        onFocusList()
     }
 
     private func choose(_ item: HistoryRow, mode: ClipboardCopyMode) {

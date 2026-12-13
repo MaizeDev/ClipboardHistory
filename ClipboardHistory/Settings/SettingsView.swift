@@ -183,6 +183,13 @@ struct SettingsView: View {
                 Text("Option + Enter 会临时使用另一种方式。文字卡片上也提供两个按钮。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                Divider()
+
+                Toggle(
+                    "拖出后自动关闭面板",
+                    isOn: $preferences.closePanelAfterDrag
+                )
             }
 
             SettingsSectionCard(title: "历史记录") {

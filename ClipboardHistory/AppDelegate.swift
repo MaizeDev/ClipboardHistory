@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(
         _ notification: Notification
     ) {
+        DragTempFileStore.shared.cleanupExpiredFiles()
+
         let manager = HistoryManager(
             modelContainer: ClipboardHistoryApp.modelContainer,
             maximumUnpinnedItemCount: { [weak preferences] in
