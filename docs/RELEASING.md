@@ -1,188 +1,154 @@
 # 发布 ClipboardHistory
 
-正式发布顺序是：完成人工验收、生成 Release 构建、Developer ID 签名、Apple 公证、创建 DMG、上传 GitHub Release。
+## 当前打包方式
+
+本项目使用外部工具 **dmgkit** 制作安装镜像。旧的 `scripts/` 打包、背景绘制、布局写入和验证工具已删除；本文不再依赖这些脚本或它们的环境变量。
+
+本机 dmgkit 目录：`/Users/wheat/Desktop/Github 项目/dmgkit`。已安装的 `~/.local/bin/make-dmg` 是指向该目录中 `make-dmg` 的符号链接。
+
+发布顺序：人工验收 → Release 构建 → 签名 App → dmgkit 制作 DMG → 按需公证 → 验证安装 → 上传 GitHub Release。dmgkit 接收已经构建好的 `.app`，不会替项目执行编译、代码签名、公证或上传。
 
 ## 准备条件
 
-- Xcode 26 或更高版本（需要 `xcrun swift`、`xcrun SetFile`）
-- Python 3.9 或更高版本（用于写入 Finder 的 `.DS_Store`；所需第三方库已随仓库分发，无需安装）
-  - 脚本优先使用 PATH 中的 `python3`，找不到时回退到 `/opt/homebrew/bin/python3`、`/usr/local/bin/python3`、`/usr/bin/python3`（macOS 27 自带 3.9.6 实测可用）
-  - 需要指定解释器时设置 `PYTHON_BIN=/path/to/python3`
-- Apple Developer Program 账号（仅正式发布需要）
-- 钥匙串中存在 `Developer ID Application` 证书（仅正式发布需要）
-- GitHub CLI 已登录目标账号（仅上传 Release 需要）
+- 完整 Xcode 和可用的 `xcodebuild` 命令。
+- 可运行的 `make-dmg` 与 Python 3。本机 dmgkit 已包含 `lib/vendor/dmgbuild`，正常打包无需重新下载依赖；其他机器需按 dmgkit 的 README 完成安装。
+- Developer ID 分发需要相应证书及公证凭据；当前开源构建使用 ad-hoc 签名，不声明已通过 Apple 公证。
+- 上传 Release 时需要对应 GitHub 仓库的发布权限。
 
-检查证书：
+在仓库根目录检查：
+
+```bash
+xcodebuild -version
+command -v make-dmg
+make-dmg --help
+```
+
+若当前终端的 PATH 中没有 `make-dmg`，可以在下文调用时改用完整路径：
+
+```bash
+"/Users/wheat/Desktop/Github 项目/dmgkit/make-dmg" --help
+```
+
+## 构建与版本核对
+
+先在 Xcode 的 **ClipboardHistory App target** 中更新 Release 的 `MARKETING_VERSION` 与 `CURRENT_PROJECT_VERSION`。测试 target 有自己的版本号，不要求所有 target 的版本相同。
+
+以下命令在仓库根目录、同一个 Bash 或 zsh 会话中执行。`VERSION` 和 `BUILD_NUMBER` 必须与本次准备发布的 App target 一致；下面是当前的 1.2.0 / 4 示例。
+
+```bash
+VERSION='1.2.0'
+BUILD_NUMBER='4'
+APP="$PWD/build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app"
+
+xcodebuild -project ClipboardHistory.xcodeproj \
+  -scheme ClipboardHistory \
+  -configuration Release \
+  -derivedDataPath build/ReleaseDerivedData \
+  CODE_SIGNING_ALLOWED=NO \
+  clean build
+```
+
+仅在构建成功后继续。核对实际 App 的版本和构建号，两个检查均应成功：
+
+```bash
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" = "$VERSION"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")" = "$BUILD_NUMBER"
+file "$APP/Contents/MacOS/ClipboardHistory"
+```
+
+检查失败就停止发布，修正版本并重新构建。`make-dmg -v` 只指定镜像文件名和卷名中的版本，不修改或核对 App 内的版本。dmgkit 不检查架构，发布说明应与 `file` 输出一致，不要把单架构构建写成 Universal。
+
+## 签名 App
+
+当前开源版本使用本地 ad-hoc 签名：
+
+```bash
+codesign --force --sign - "$APP"
+codesign --verify --deep --strict --verbose=2 "$APP"
+codesign -dv --verbose=4 "$APP"
+```
+
+如果本次改为 Developer ID 分发，用下面的签名命令替代 ad-hoc 签名，并在打包后完成公证：
 
 ```bash
 security find-identity -p codesigning -v
+DEVELOPER_ID_APPLICATION='Developer ID Application: 你的开发者名称 (TEAMID)'
+codesign --force --options runtime --timestamp \
+  --sign "$DEVELOPER_ID_APPLICATION" "$APP"
+codesign --verify --deep --strict --verbose=2 "$APP"
 ```
 
-## DMG 打包流程
+以上针对当前 App 结构；将来增加嵌套 framework、helper 或扩展时，需要先分别签名嵌套代码。
 
-打包脚本 `scripts/package_dmg.sh` 完全脚本化，不依赖 Finder、AppleScript、截图或任何自动化（TCC）权限：
+## 用 dmgkit 创建 DMG
 
-1. 校验参数、环境变量组合、布局配置版本与 Python 环境；
-2. 构建（或 `SKIP_BUILD=1` 复用）Release 应用，并**断言 App Info.plist 版本与命令行 / 工程一致**；
-3. 准备 staging：`ClipboardHistory.app`、`Applications` 软链、卷内 `安装说明.txt`、HiDPI 背景图；
-4. `diskutil image create blank --size <N>m --volumeName ClipboardHistory --fs APFS` 创建可写 APFS 磁盘镜像（macOS 27 上 `hdiutil create` 已废弃且不可用）；
-5. `diskutil image attach --nobrowse` 挂载到临时目录。`--nobrowse` 可避免 Finder 抢先打开卷并缓存一份默认视图；
-6. 把 staging 内容拷进卷内，设置卷图标 `.VolumeIcon.icns` + `SetFile -a C`、安装说明文件图标；
-7. `scripts/write_dmg_layout.py` 直接写入卷根 `.DS_Store`：窗口位置/尺寸、背景图片 alias、图标视图选项、三个图标坐标；
-8. `diskutil eject`（回退 `hdiutil detach`）卸载，`hdiutil convert -format UDZO` 压缩成只读 DMG；
-9. 提交 Apple 公证（可选）、`hdiutil verify` 校验，用 `scripts/set_file_icon.swift` 给最终 `.dmg` 设置 App 图标；
-10. 全部步骤成功后才把临时 DMG 原子移动到 `dist/`，失败不会破坏上一次的产物。
-
-### 版本一致性
-
-DMG 文件名、安装说明、App `Info.plist` 必须使用同一个版本，否则会产生“文件名 1.2.0、App 1.3.0”的发布事故。脚本在三个位置强制断言：
-
-- 打包前：Xcode 工程内所有 `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 取值必须唯一；命令行版本号（若提供）必须等于工程 `MARKETING_VERSION` 且符合 `^[0-9]+(\.[0-9]+)*$`；
-- 构建后（**`SKIP_BUILD=1` 复用旧构建的路径同样执行**）：读取 `ClipboardHistory.app/Contents/Info.plist` 的 `CFBundleShortVersionString` / `CFBundleVersion`，必须分别等于发布版本号和工程 `CURRENT_PROJECT_VERSION`，否则立即失败；
-- 拷入卷内后：对 DMG 卷内的 App 再断言一次。
-
-`xcodebuild` 会同时传入 `MARKETING_VERSION` 与 `CURRENT_PROJECT_VERSION`。版本不一致时脚本的报错会列出“期望 / 实际”，并提示不要复用旧构建。
-
-### 关键约定
-
-- **布局唯一配置源是 `scripts/dmg_layout.conf`**。背景图逻辑尺寸＝Finder 窗口内容区尺寸（默认 700×504），窗口外框高度＝内容区高度＋标题栏高度（默认 504＋32＝536）；图标坐标、卷名、安装说明文件名也都在该文件中。改布局只改这一个文件。配置文件使用 LF 换行、`KEY=VALUE` 格式，值可以带成对引号（脚本会去掉）。
-- 背景图由 `scripts/make_dmg_background.swift <输出目录>` 生成：`background.png`（1x 预览）、`background@2x.png`（2x 预览）、`background.tiff`（Finder 实际使用的 HiDPI 多分辨率 TIFF）。卷内只放 `.background/background.tiff`。
-- `.DS_Store` 必须在 Finder 首次打开该卷之前写好；构建期间挂载时使用 `--nobrowse`。**打包完成后、`verify_dmg.sh` 验证之前不要用 Finder 手动打开待验证的 DMG**，让验证过程完成唯一一次 Finder 打开，避免安装窗口状态被提前读入/缓存。只读挂载（`--readOnly --nobrowse`）回读检查不会改写 DMG 内容。
-- 窗口位置在构建时按当前屏幕的可见区域（`NSScreen.visibleFrame`，即避让菜单栏与 Dock）居中计算，并 clamp 到可见区域内（避免小屏下窗口出屏），写入 `.DS_Store` 的 `WindowBounds`。**窗口位置取决于打包机器的屏幕**；安装窗口内容区尺寸（700×504）与图标布局固定，不受影响。无屏幕信息时回退 `x=200, storedY=200` 并打印警告。
-- 卷内的 `安装说明.txt` 使用系统 `GenericDocumentIcon.icns` 固定图标，避免不同电脑上显示成第三方文本编辑器的图标。
-- 卷图标（`.VolumeIcon.icns` + `SetFile -a C`）、安装说明图标、最终 DMG 文件图标任一设置失败都会让脚本报错退出，不再静默产出无图标产物。无 GUI 会话、无法写 FinderInfo/ResourceFork 时可设置 `DMG_SKIP_FILE_ICON=1` 显式跳过“最终 DMG 文件图标”（卷内图标不受影响）。
-- 最终 DMG 文件图标以扩展属性（`com.apple.FinderInfo` + `com.apple.ResourceFork`）保存，经某些上传/下载通道可能丢失；卷内的 `.VolumeIcon.icns` 不受影响。
-- 安装说明中的“已经过 Apple 公证”只在设置 `NOTARY_PROFILE`（脚本确实会提交公证并 staple）时出现；仅设置 `DEVELOPER_ID_APPLICATION` 时写“Developer ID 签名（未公证）”；都没有时写本地临时签名提示。
-- 第三方 Python 库 `ds_store` / `mac_alias` 已 vendored 在 `scripts/vendor/`（MIT，来源与版本见 `scripts/vendor/README.md`），运行打包脚本不需要 pip、虚拟环境或联网。
-
-## 创建测试 DMG
-
-没有 Developer ID 时，可以先创建临时签名版本供项目所有者验证：
+必须显式传入项目的安装说明：
 
 ```bash
-./scripts/package_dmg.sh 1.2.0
+make-dmg "$APP" \
+  -v "$VERSION" \
+  -o "$PWD/dist" \
+  --guide "$PWD/docs/INSTALL-GUIDE.txt"
+
+DMG="$PWD/dist/ClipboardHistory-$VERSION.dmg"
 ```
 
-也支持显式 `--version` 写法（位置参数仍保留兼容）：
+输出名称是 `ClipboardHistory-1.2.0.dmg`，版本前没有旧流程中的 `v`。dmgkit 默认输出到 `~/Downloads`，这里通过 `-o` 固定输出到项目 `dist/`。同名产物会被删除后重新生成；需要保留的包应先另行备份。
 
-```bash
-./scripts/package_dmg.sh --version 1.2.0
-```
+`docs/INSTALL-GUIDE.txt` 中的 `{{APP}}` 会替换为 `ClipboardHistory`，卷内名称为 `安装说明 Install Guide.txt`。dmgkit 默认模板包含其他应用的激活内容，因此此项目始终使用 `--guide`。项目安装说明目前描述 ad-hoc、未公证版本；若改为 Developer ID 或公证发布，先同步修改说明再打包。
 
-输出位于 `dist/ClipboardHistory-v1.2.0.dmg`。这个文件不应标记为已公证正式版。
+当前 dmgkit 配置创建 HFS+ / UDZO 镜像，内容包括 App、`Applications -> /Applications` 软链和安装说明。布局由外部 dmgkit 的 `lib/settings.py` 管理，背景使用其 `lib/assets/background.tiff`。需要调整样式时参考 dmgkit 的 README；`-s` 参数修改的是背景署名文字，不是代码签名。
 
-脚本默认（未设置 `SKIP_BUILD`）会重新执行 `xcodebuild`。只想复用已有 Release 构建、反复调整安装界面时使用：
+dmgkit 完成后会执行 `hdiutil verify` 并打印大小、SHA-256。它不会运行旧版的 Finder 窗口、图标坐标或版本一致性自动验证。
 
-```bash
-SKIP_BUILD=1 ./scripts/package_dmg.sh 1.2.0
-```
+## 可选：Developer ID 公证
 
-> 注意：`SKIP_BUILD=1` 只是跳过编译，不再跳过版本校验。若 `build/ReleaseDerivedData` 里是旧版本构建，脚本会直接失败并提示重新完整构建。
-
-## 创建签名并公证的 DMG
-
-先在钥匙串保存一次公证凭据：
+仅对已经使用 Developer ID 签名的发布包执行。先保存一次钥匙串凭据：
 
 ```bash
 xcrun notarytool store-credentials ClipboardHistory-notary
 ```
 
-然后执行：
+打包成功后提交，确认结果为 `Accepted` 再附加票据：
 
 ```bash
-DEVELOPER_ID_APPLICATION='Developer ID Application: 你的开发者名称 (TEAMID)' \
-NOTARY_PROFILE='ClipboardHistory-notary' \
-./scripts/package_dmg.sh 1.2.0
+xcrun notarytool submit "$DMG" \
+  --keychain-profile ClipboardHistory-notary --wait
+xcrun stapler staple "$DMG"
+xcrun stapler validate "$DMG"
 ```
 
-脚本会签名应用、创建 DMG、提交 Apple 公证、附加票据并校验。未提供 `DEVELOPER_ID_APPLICATION` 时脚本会使用本地临时签名（ad-hoc），仅适合测试。`NOTARY_PROFILE` 必须同时提供 `DEVELOPER_ID_APPLICATION`，否则脚本在构建开始前就会失败。
+公证失败时停止发布并检查提交日志。dmgkit 不会读取旧脚本的 `NOTARY_PROFILE` 或 `DEVELOPER_ID_APPLICATION` 环境变量，也不会自动执行上述步骤。
 
-## 验证 DMG
+## 验证与人工验收
 
-构建完成后至少做一次完整验证：
+对最终产物重新核验；若做过公证，以附加票据后的文件重新计算 SHA-256：
 
 ```bash
-./scripts/verify_dmg.sh dist/ClipboardHistory-v1.2.0.dmg
+hdiutil verify "$DMG"
+shasum -a 256 "$DMG"
+hdiutil attach -readonly -nobrowse "$DMG"
 ```
 
-该脚本会：
+记录挂载命令输出的实际挂载点。在该卷中检查：
 
-1. `hdiutil verify` 校验和；只读挂载 DMG（若该 DMG 已挂载，会先卸载再全新挂载，保证校验的是磁盘上的文件）；
-2. 校验卷内文件、`Applications -> /Applications`、App 的 `codesign` 签名、App 版本（与文件名/工程/安装说明一致）；
-3. 回读 `.DS_Store` 校验窗口尺寸、背景 alias（卷名、路径、CNID）、图标坐标与视图选项；
-4. 校验背景图是 700×504 pt 的 HiDPI 多分辨率 TIFF；
-5. 校验卷图标、安装说明图标、最终 `.dmg` 文件图标都取自 App 图标；
-6. 在 Finder 中打开安装窗口，用 Accessibility API（AX）校验内容区尺寸、标题栏高度、窗口居中、无滚动条、三个图标中心坐标。
+- App、Applications 软链和 `安装说明 Install Guide.txt` 都存在，说明内容来自本项目，没有激活序列号文字。
+- 对卷内 App 再执行 `codesign --verify --deep --strict --verbose=2`。
+- 用 `PlistBuddy` 回读卷内 App 的 `CFBundleShortVersionString` / `CFBundleVersion`，与本次 `VERSION` / `BUILD_NUMBER` 一致。
+- 在 Finder 中打开该卷，检查背景、图标和安装说明是否完整可见，再把 App 拖入 Applications 测试安装和启动。
+- 按 `docs/MANUAL_TEST_CHECKLIST.md` 完成人工回归，覆盖权限、菜单栏、快捷键、复制粘贴、文件拖放和设置。
 
-如果打包时使用了 `DMG_SKIP_FILE_ICON=1`（无 GUI 会话），验证时加 `--allow-missing-file-icon`，否则脚本会因最终 `.dmg` 文件缺少自定义图标而报错。
-
-运行验证的进程需要**辅助功能（Accessibility）权限**，否则 AX 读取会失败：
-
-- 系统设置 → 隐私与安全性 → 辅助功能，把运行脚本的终端（Terminal / iTerm / IDE）加入允许列表；
-- Finder 必须在当前登录的图形会话中运行（`verify_dmg.sh` 会操作真实 Finder 窗口）；
-- 验证会短暂打开 Finder 窗口，脚本结束前会关闭，无需手动干预。
-
-如果只需要命令行回读 `.DS_Store`（不使用 Finder，可安全重复执行）：
+检查完用 `hdiutil detach "实际挂载点"` 卸载。`hdiutil verify` 成功只说明镜像完整性，不代表签名、公证、窗口布局或真实安装测试通过。当前人工测试清单与 README 中仍有已删除的 `scripts/run_logic_tests.sh` 引用，该命令已不可用；标准 Xcode 测试入口是：
 
 ```bash
-MOUNT="$(mktemp -d "${TMPDIR:-/tmp}/ClipboardHistory-dmg.XXXXXX")"
-diskutil image attach --readOnly --nobrowse --mountPoint "$MOUNT" \
-    dist/ClipboardHistory-v1.2.0.dmg >/dev/null
-
-PYTHONDONTWRITEBYTECODE=1 python3 - "$MOUNT" <<'PY'
-import os
-import sys
-
-sys.path.insert(0, os.path.join(os.getcwd(), "scripts", "vendor"))
-from ds_store import DSStore
-from mac_alias import Alias
-
-mount = sys.argv[1]
-with DSStore.open(os.path.join(mount, ".DS_Store"), "r") as store:
-    print("WindowBounds =", store["."]["bwsp"]["WindowBounds"])
-    alias = Alias.from_bytes(store["."]["icvp"]["backgroundImageAlias"])
-    print("background alias ->", alias.volume.name, alias.target.posix_path)
-    for name in ("ClipboardHistory.app", "Applications", "安装说明.txt"):
-        print(name, "Iloc =", store[name]["Iloc"])
-PY
-
-hdiutil detach "$MOUNT" >/dev/null
+xcodebuild -project ClipboardHistory.xcodeproj \
+  -scheme ClipboardHistory -configuration Debug \
+  -destination 'platform=macOS' \
+  -derivedDataPath build/TestDerivedData test
 ```
-
-也可以校验版本：
-
-```bash
-MOUNT="$(mktemp -d "${TMPDIR:-/tmp}/ClipboardHistory-version.XXXXXX")"
-diskutil image attach --readOnly --nobrowse --mountPoint "$MOUNT" \
-    dist/ClipboardHistory-v1.2.0.dmg >/dev/null
-/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
-    "$MOUNT/ClipboardHistory.app/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' \
-    "$MOUNT/ClipboardHistory.app/Contents/Info.plist"
-hdiutil detach "$MOUNT" >/dev/null
-```
-
-## 环境变量
-
-| 变量 | 作用 |
-| --- | --- |
-| `SKIP_BUILD=1` | 复用 `build/ReleaseDerivedData` 中已有的 Release 构建，不重新编译（仍会断言 App 版本与工程一致） |
-| `DEVELOPER_ID_APPLICATION` | 用指定 Developer ID 签名应用 |
-| `NOTARY_PROFILE` | `notarytool` 凭据名称，设置后自动提交公证并附加票据（必须同时提供 `DEVELOPER_ID_APPLICATION`） |
-| `PYTHON_BIN` | 指定 Python 解释器（要求 3.9+；默认自动从 PATH / 常见路径查找） |
-| `DMG_IMAGE_SIZE_MB` | 覆盖临时可写镜像大小（默认按 staging 体积自动估算，最小 80 MB） |
-| `DMG_SKIP_FILE_ICON=1` | 跳过最终 `.dmg` 文件的自定义图标（无 GUI 会话时用；卷内图标与安装说明图标仍会设置） |
-
-## 常见失败与排查
-
-- **`App 版本与工程/发布版本不一致，拒绝打包`**：`SKIP_BUILD=1` 复用了旧构建，或不带 `SKIP_BUILD` 时增量构建没刷新 `Info.plist`。去掉 `SKIP_BUILD` 重新完整构建；仍失败时执行 `rm -rf build/ReleaseDerivedData` 后重试。
-- **`SetFile -a C ... 失败`**：确认 `xcrun --find SetFile` 有输出、`xcode-select -p` 指向完整 Xcode。
-- **最终 DMG 文件图标失败**：该步骤依赖 AppKit / NSWorkspace，无 GUI 会话时设置 `DMG_SKIP_FILE_ICON=1`。
-- **`无法卸载临时卷`**：脚本会保留工作目录供排查，按提示执行 `mount | grep <挂载点>`、`diskutil eject <挂载点>` 后再重跑。
-- **Python 相关报错**：脚本会列出检测到的候选解释器版本，用 `PYTHON_BIN` 指定 3.9+ 解释器即可。
 
 ## 发布到 GitHub
 
-确认人工验收完成并检查工作区内容，然后创建对应版本的 tag 和 Release，把 `dist/ClipboardHistory-v版本号.dmg` 作为附件上传。
+确认本次源码已提交、推送，人工安装和回归通过后，再创建对应版本 tag 和 GitHub Release。上传最终的 `dist/ClipboardHistory-版本号.dmg`，在 Release 页面记录该文件的 SHA-256、支持架构，以及实际使用的签名和公证状态。
 
-回退方式：如果发布后发现严重问题，将 GitHub Release 标为草稿或删除附件，并恢复到上一个可用 tag；不要用同一个 tag 静默替换不同代码。
+若发布后发现严重问题，将 GitHub Release 标为草稿或移除问题附件，并回退到上一个可用版本；不要在同一个 tag 下静默替换不同代码。
