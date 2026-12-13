@@ -31,6 +31,11 @@ final class HistoryPanelViewState {
     var selectedTypeFilter = HistoryPanelTypeFilter.all
     var selectedAppBundleID: String?
     var selectedItemID: UUID?
+    var previewOverride: Bool?
+
+    func showsPreview(_ mode: PanelPreviewMode) -> Bool {
+        previewOverride ?? (mode == .always || (mode == .automatic && isListFocused))
+    }
 
     /// 每次关闭浮窗时更换。
     /// `HistoryListView` 用它作为 `.id`，换新值就会重建列表，
@@ -125,6 +130,7 @@ final class HistoryPanelViewState {
         selectedTypeFilter = .all
         selectedAppBundleID = nil
         selectedItemID = nil
+        previewOverride = nil
         commandRequest = nil
         isListFocused = false
         presentationID = UUID()

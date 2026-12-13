@@ -93,11 +93,10 @@ final class HistoryPanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
-        // 只有在搜索栏、分类栏或列表区域点击时才将键盘焦点切回搜索框。
-        // 右侧详情区由列表焦点状态控制显示；若在这里先 focusSearch()，
-        // SwiftUI 会在鼠标按下分发前移除详情区，按钮收不到后续 mouseUp。
+        // Do not reflow the list between mouseDown and the start of a drag.
         if event.type == .leftMouseDown {
-            if !isInDetailPane(event) {
+            if event.locationInWindow.y >= frame.height - SpotlightTheme.panelPadding - 40,
+               event.locationInWindow.x < frame.width - 54 {
                 viewState.focusSearch()
             }
 
@@ -194,21 +193,6 @@ final class HistoryPanel: NSPanel {
 
     /// 顶部标题栏（除关闭按钮外）是拖动区域。
     /// 浮窗是无边框窗口，内容又是 SwiftUI，直接拖窗口背景不起作用，所以单独处理。
-    private func isInDetailPane(_ event: NSEvent) -> Bool {
-        guard viewState.isListFocused else {
-            return false
-        }
-
-        // SwiftUI lays out the detail pane to the right of the fixed-width list
-        // and its one-point divider. Use the event's window coordinates so this
-        // stays correct regardless of the panel's screen position.
-        let detailLeadingX = SpotlightTheme.panelPadding
-            + HistoryPanelLayout.focusedListWidth
-            + HistoryPanelLayout.detailDividerWidth
-        return event.locationInWindow.x >= detailLeadingX
-            && event.locationInWindow.x <= frame.width
-    }
-
     private func isInDragRegion(_ event: NSEvent) -> Bool {
         let point = event.locationInWindow
 

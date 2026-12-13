@@ -16,6 +16,12 @@ struct IgnoredApplication: Codable, Hashable, Identifiable {
     }
 }
 
+enum PanelPreviewMode: String, CaseIterable {
+    case automatic = "自动展开"
+    case always = "始终显示"
+    case never = "始终隐藏"
+}
+
 @Observable
 @MainActor
 final class AppPreferences {
@@ -38,6 +44,10 @@ final class AppPreferences {
     }
 
     private static let defaultHistoryCount = 1_000
+
+    var previewMode: PanelPreviewMode {
+        didSet { defaults.set(previewMode.rawValue, forKey: "previewMode") }
+    }
 
     var screenshotFolder: URL? {
         didSet { defaults.set(screenshotFolder?.path, forKey: "screenshotFolder") }
@@ -120,6 +130,7 @@ final class AppPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        previewMode = defaults.string(forKey: "previewMode").flatMap(PanelPreviewMode.init) ?? .automatic
         screenshotFolder = defaults.string(forKey: "screenshotFolder").map { URL(fileURLWithPath: $0) }
         showImagePaths = defaults.object(forKey: "showImagePaths") as? Bool ?? true
         keepFileCopies = defaults.bool(forKey: "keepFileCopies")

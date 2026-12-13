@@ -202,10 +202,7 @@ struct HistoryListView: View {
                                         selectFromPointer(item)
                                         choose(item, mode: defaultCopyMode)
                                     },
-                                    onBeginDrag: { row, event, sourceView in
-                                        selectFromPointer(row)
-                                        return onBeginDrag(row, event, sourceView)
-                                    }
+                                    onBeginDrag: onBeginDrag
                                 )
                             }
                             .contextMenu {

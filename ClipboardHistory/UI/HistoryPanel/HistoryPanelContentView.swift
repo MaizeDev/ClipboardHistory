@@ -42,12 +42,16 @@ struct HistoryPanelContentView: View {
         .init(tag: .app, title: "App", symbol: "app")
     ]
 
+    private var showsPreview: Bool { viewState.showsPreview(preferences.previewMode) }
+
     var body: some View {
         SpotlightPanel {
             VStack(spacing: 0) {
                 SearchBar(
                     text: $viewState.searchText,
-                    focusRequest: viewState.searchFocusRequest
+                    focusRequest: viewState.searchFocusRequest,
+                    previewShown: showsPreview,
+                    togglePreview: { viewState.previewOverride = !showsPreview }
                 )
 
                 categoryBar
@@ -80,13 +84,13 @@ struct HistoryPanelContentView: View {
                     )
                     .id(viewState.presentationID)
                     .frame(
-                        width: viewState.isListFocused
+                        width: showsPreview
                             ? HistoryPanelLayout.focusedListWidth
                             : nil
                     )
-                    .frame(maxWidth: viewState.isListFocused ? nil : .infinity)
+                    .frame(maxWidth: showsPreview ? nil : .infinity)
 
-                    if viewState.isListFocused {
+                    if showsPreview {
                         Rectangle()
                             .fill(SpotlightTheme.separator)
                             .frame(width: 1)
@@ -127,6 +131,7 @@ struct HistoryPanelContentView: View {
         .frame(width: HistoryPanelLayout.width, height: HistoryPanelLayout.height)
         .environment(viewState)
         .environment(preferences)
+        .onChange(of: preferences.previewMode) { viewState.previewOverride = nil }
         .preferredColorScheme(.dark)
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {

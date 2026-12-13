@@ -11,6 +11,8 @@ struct SearchBar: View {
     var text: String
 
     let focusRequest: Int
+    let previewShown: Bool
+    let togglePreview: () -> Void
 
     @FocusState
     private var isFocused: Bool
@@ -18,7 +20,7 @@ struct SearchBar: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass")
+                Image(systemName: "magnifyingglass")
                     .font(.system(size: 20, weight: .regular))
                     .foregroundStyle(SpotlightTheme.secondary)
 
@@ -42,6 +44,12 @@ struct SearchBar: View {
                     .buttonStyle(.plain)
                     .help("清除搜索")
                 }
+                Button(previewShown ? "隐藏预览" : "显示预览", systemImage: "sidebar.right", action: togglePreview)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 17))
+                    .foregroundStyle(previewShown ? Color.accentColor : SpotlightTheme.secondary)
+                    .help(previewShown ? "本次隐藏预览" : "本次显示预览")
             }
             .padding(.horizontal, 10)
             .frame(height: 40)
