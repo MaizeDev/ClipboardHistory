@@ -86,9 +86,6 @@ final class StatusBarController: NSObject {
         contextMenu.addItem(pauseMenuItem)
         contextMenu.addItem(.separator())
         contextMenu.addItem(settingsItem)
-        let about = NSMenuItem(title: "关于", action: #selector(openAbout), keyEquivalent: "")
-        about.target = self
-        contextMenu.addItem(about)
         contextMenu.addItem(.separator())
         contextMenu.addItem(quitItem)
     }
@@ -163,8 +160,6 @@ final class StatusBarController: NSObject {
         onToggleRecordingPaused()
         refreshAppearance()
     }
-
-    @objc private func openAbout() { onOpenSettings(.about) }
 
     @objc
     private func openSettings() {
