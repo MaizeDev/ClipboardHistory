@@ -46,7 +46,7 @@ Right-click the menu bar icon and choose **偏好设置…** (Preferences).
 
 | Page | Controls |
 | --- | --- |
-| 通用与面板 · General & Panel | Launch at login, default copy mode, closing after a drag, glass and previews |
+| 通用 · General | Launch at login, default copy mode, closing after a drag, glass and previews |
 | 快捷键 · Shortcuts | Customize panel, pin, favorite and alternative-copy shortcuts, see key bindings or restore defaults |
 | 历史记录 · History | Limit ordinary records by count or age since capture |
 | 清理 · Cleanup | Check missing files, schedule daily cleanup or clear history and optionally delete backups |

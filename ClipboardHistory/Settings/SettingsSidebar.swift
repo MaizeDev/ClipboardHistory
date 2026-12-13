@@ -24,19 +24,11 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 @Observable @MainActor
 final class SettingsNavigation {
     var page: SettingsPage = .general
-    var focusedPage: SettingsPage? = .general
-    var focusRequest = 0
-
-    func focus(_ page: SettingsPage) {
-        self.page = page
-        focusedPage = page
-        focusRequest += 1
-    }
 }
 
 struct SettingsSidebar: View {
     @Binding var selection: SettingsPage
-    @FocusState.Binding var focusedPage: SettingsPage?
+    @FocusState private var focusedPage: SettingsPage?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -49,6 +41,7 @@ struct SettingsSidebar: View {
         .padding(.top, 22)
         .frame(width: 182)
         .background(.regularMaterial)
+        .onChange(of: selection) { focusedPage = selection }
     }
 
     private func group(_ title: String, _ pages: [SettingsPage]) -> some View {
@@ -56,7 +49,10 @@ struct SettingsSidebar: View {
             Text(title).font(.callout.weight(.medium)).foregroundStyle(.secondary)
                 .padding(.leading, 10).padding(.bottom, 4)
             ForEach(pages) { page in
-                Button { selection = page } label: {
+                Button {
+                    selection = page
+                    focusedPage = page
+                } label: {
                     HStack(spacing: 9) {
                         Image(systemName: page.symbol).frame(width: 18)
                         Text(page.rawValue).fontWeight(selection == page ? .medium : .regular)

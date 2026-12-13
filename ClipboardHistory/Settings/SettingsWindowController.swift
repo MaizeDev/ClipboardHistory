@@ -34,8 +34,10 @@ final class SettingsWindowController {
 
         let window = NSWindow(contentViewController: hostingController)
         window.title = "ClipboardHistory 偏好设置"
-        window.styleMask.insert([.titled, .closable, .miniaturizable, .resizable])
-        window.toolbarStyle = .unified
+        window.styleMask.insert([.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView])
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
         window.contentMinSize = NSSize(width: 720, height: 480)
         window.isReleasedWhenClosed = false
         window.setContentSize(NSSize(width: 800, height: 580))
@@ -46,7 +48,7 @@ final class SettingsWindowController {
     }
 
     func show(page: SettingsPage? = nil) {
-        navigation.focus(page ?? .general)
+        if let page { navigation.page = page }
         guard let window = windowController.window else {
             return
         }
