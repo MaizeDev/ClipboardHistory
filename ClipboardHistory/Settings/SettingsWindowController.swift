@@ -28,9 +28,11 @@ final class SettingsWindowController {
 
         let window = NSWindow(contentViewController: hostingController)
         window.title = "ClipboardHistory 偏好设置"
-        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.styleMask.insert([.titled, .closable, .miniaturizable, .resizable])
+        window.toolbarStyle = .unified
+        window.contentMinSize = NSSize(width: 720, height: 480)
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 720, height: 560))
+        window.setContentSize(NSSize(width: 800, height: 580))
         window.center()
         window.setFrameAutosaveName("ClipboardHistorySettingsWindow")
 

@@ -49,21 +49,64 @@ struct SettingsView: View {
     @State
     private var pendingRetentionDeletionCount = 0
 
-    var body: some View {
-        TabView {
-            Tab("通用", systemImage: "gearshape") {
-                generalSettings
-            }
+    private enum Page: String, CaseIterable, Identifiable {
+        case general = "通用"
+        case appearance = "历史面板"
+        case history = "历史记录"
+        case files = "文件与截图"
+        case shortcuts = "快捷键"
+        case privacy = "隐私"
 
-            Tab("快捷键", systemImage: "keyboard") {
-                ShortcutSettingsView()
-            }
-
-            Tab("隐私", systemImage: "hand.raised") {
-                privacySettings
+        var id: Self { self }
+        var icon: (symbol: String, color: Color) {
+            switch self {
+            case .general: ("gearshape.fill", .gray)
+            case .appearance: ("rectangle.split.2x1", .indigo)
+            case .history: ("clock.arrow.circlepath", .orange)
+            case .files: ("folder.fill", .blue)
+            case .shortcuts: ("command", .purple)
+            case .privacy: ("hand.raised.fill", .teal)
             }
         }
-        .frame(width: 720, height: 560)
+    }
+
+    @State private var page: Page = .general
+
+    var body: some View {
+        NavigationSplitView {
+            List(Page.allCases, selection: $page) { entry in
+                Label {
+                    Text(entry.rawValue)
+                } icon: {
+                    Image(systemName: entry.icon.symbol)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(entry.icon.color, in: RoundedRectangle(cornerRadius: 6))
+                }
+                .padding(.vertical, 3)
+                .tag(entry)
+            }
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 165, ideal: 185, max: 220)
+        } detail: {
+            Form {
+                switch page {
+                case .general: generalSettings
+                case .appearance: appearanceSettings
+                case .history: historySettings
+                case .files: fileSettings
+                case .shortcuts: ShortcutSettingsView()
+                case .privacy: privacySettings
+                }
+            }
+            .id(page)
+            .formStyle(.grouped)
+            .toggleStyle(.switch)
+            .navigationTitle(page.rawValue)
+            .frame(minWidth: 490)
+        }
+        .frame(minWidth: 720, idealWidth: 800, minHeight: 480, idealHeight: 580)
         .alert(
             "清空全部剪贴板历史？",
             isPresented: $isShowingClearConfirmation
@@ -164,173 +207,174 @@ struct SettingsView: View {
         }
     }
 
-    private var generalSettings: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SettingsSectionCard(title: "操作") {
-                HStack {
-                    Text("按 Enter 时")
-                    Spacer()
-                    Picker("", selection: $preferences.defaultCopyMode) {
-                        ForEach(ClipboardCopyMode.allCases) { mode in
-                            Text(mode.title).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 210)
-                }
+    @ViewBuilder private var generalSettings: some View {
+        Section("启动") {
+            Toggle("登录 Mac 时自动启动", isOn: launchAtLoginBinding)
 
-                Text("Option + Enter 会临时使用另一种方式。文字卡片上也提供两个按钮。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                Divider()
-
-                Toggle(
-                    "拖出后自动关闭面板",
-                    isOn: $preferences.closePanelAfterDrag
-                )
-            }
-
-            SettingsSectionCard(title: "历史记录") {
-                HStack {
-                    Text("最多保留普通记录")
-                    Spacer()
-                    Picker("", selection: historyLimitBinding) {
-                        ForEach(
-                            AppPreferences.historyCountOptions,
-                            id: \.self
-                        ) { count in
-                            Text("\(count) 条").tag(count)
-                        }
-                    }
-                    .labelsHidden()
-                    .frame(width: 140)
-                }
-
-                Text("固定和收藏的记录不计入这个数量，也不会被自动清理。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                Divider()
+            if launchAtLogin.requiresApproval {
 
                 HStack {
-                    Text("自动删除旧记录")
+                    Text("需要在系统设置中允许")
+                        .foregroundStyle(.secondary)
                     Spacer()
-                    Picker("", selection: retentionBinding) {
-                        ForEach(
-                            AppPreferences.retentionDayOptions,
-                            id: \.self
-                        ) { days in
-                            Text(retentionTitle(days)).tag(days)
-                        }
-                    }
-                    .labelsHidden()
-                    .frame(width: 140)
-                }
-
-                Text("超过设定时间的普通记录会被自动删除，固定和收藏的不受影响。历史记录以明文保存在这台 Mac 上。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                Divider()
-
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("清空历史记录")
-                        Text("固定和收藏的记录也会一起删除。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Spacer()
-
-                    Button("清空全部历史…", role: .destructive) {
-                        backupCountForClear = StoreBackup.backupCount()
-                        isShowingClearConfirmation = true
+                    Button("打开系统设置") {
+                        launchAtLogin.openSystemSettings()
                     }
                 }
             }
-
-            SettingsSectionCard(title: "启动") {
-                Toggle("登录 Mac 时自动启动", isOn: launchAtLoginBinding)
-
-                if launchAtLogin.requiresApproval {
-                    Divider()
-
-                    HStack {
-                        Text("需要在系统设置中允许")
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("打开系统设置") {
-                            launchAtLogin.openSystemSettings()
-                        }
-                    }
-                }
-            }
-
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
+
+        Section("复制与拖放") {
+            Picker("按 Enter 时", selection: $preferences.defaultCopyMode) {
+                ForEach(ClipboardCopyMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            Toggle("拖出后自动关闭面板", isOn: $preferences.closePanelAfterDrag)
+        }
     }
 
-    private var privacySettings: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SettingsSectionCard(title: "自动保护") {
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: "lock.shield.fill")
-                        .font(.title2)
-                        .foregroundStyle(.green)
-
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("自动忽略密码和临时剪贴板内容")
-                            .fontWeight(.medium)
-                        Text(
-                            "当密码管理器或其他应用把内容标记为机密、自动生成或临时时，ClipboardHistory 不会读取或保存它。"
-                        )
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    }
-
-                    Spacer()
-
-                    Label("已开启", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+    @ViewBuilder private var appearanceSettings: some View {
+        Section("外观") {
+            Toggle(isOn: $preferences.useGlass) {
+                Text("液态玻璃")
+                Text("随系统切换深浅色。macOS 26 之前使用系统材质，减少透明度时使用实色。")
+            }
+            Toggle(isOn: $preferences.animatePanel) {
+                Text("呼出动画")
+                Text("从屏幕刘海下方展开，其他显示器淡入。开启“减少动态效果”时直接显示。")
+            }
+        }
+        Section {
+            Picker("预览区", selection: $preferences.previewMode) {
+                ForEach(PanelPreviewMode.allCases, id: \.self) { mode in
+                    Text(mode.rawValue).tag(mode)
                 }
             }
+            Toggle(isOn: $preferences.useAppGrid) {
+                Text("用图标网格浏览 App")
+                Text("关闭后，在记录上方横向排列应用图标。")
+            }
+        } header: { Text("浏览") } footer: {
+            Text("自动模式下，单击记录或按方向键展开预览。搜索栏右侧按钮只影响本次打开。")
+        }
+    }
 
-            SettingsSectionCard(title: "忽略的应用") {
-                Text("从下列应用复制的任何内容都不会进入历史记录。")
+    @ViewBuilder private var fileSettings: some View {
+        Section {
+            Toggle(isOn: $preferences.inferPanelScreenshots) {
+                Text("推断面板截图来源")
+                Text("当截图工具未声明来源时，尝试将面板显示期间的图片归入本应用，而不是背后的窗口。")
+            }
+            Toggle("显示图片原路径", isOn: $preferences.showImagePaths)
+            LabeledContent("截图文件夹") {
+                if let folder = preferences.screenshotFolder {
+                    Text(folder.path).lineLimit(1).truncationMode(.middle).help(folder.path)
+                    Button("取消关联", systemImage: "xmark.circle.fill") { preferences.screenshotFolder = nil }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless).help("停止匹配此文件夹")
+                } else {
+                    Text("未选择").foregroundStyle(.secondary)
+                }
+                Button("选择…") { chooseScreenshotFolder() }
+            }
+        } header: { Text("图片与截图") } footer: {
+            Text("只在新图片没有路径时，检查所选文件夹中同一时间保存的图片。仅关联内容唯一匹配的文件，不检查子文件夹，也不改变截图的保存位置。")
+        }
+        Section {
+            Toggle(isOn: $preferences.keepFileCopies) {
+                Text("保留小文件副本")
+                Text("每次检查前 32 项，合计最多 5 MiB。仅限本地普通文件，不包括文件夹、符号链接和 iCloud 项目。")
+            }
+        } header: { Text("原件不可用时") } footer: {
+            Text("副本以明文保存在本机历史中。关闭只影响之后的复制，不会删除已有副本。图片记录本身已保存图像，无需开启此项。")
+        }
+    }
+
+    private func chooseScreenshotFolder() {
+        let panel = NSOpenPanel()
+        panel.title = "选择截图工具的保存目录"
+        panel.prompt = "关联"
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = preferences.screenshotFolder
+        if panel.runModal() == .OK, let url = panel.url { preferences.screenshotFolder = url }
+    }
+
+    @ViewBuilder private var historySettings: some View {
+        Section {
+            Picker("最多保留普通记录", selection: historyLimitBinding) {
+                ForEach(AppPreferences.historyCountOptions, id: \.self) { count in
+                    Text("\(count) 条").tag(count)
+                }
+            }
+            Picker("自动删除旧记录", selection: retentionBinding) {
+                ForEach(AppPreferences.retentionDayOptions, id: \.self) { days in
+                    Text(retentionTitle(days)).tag(days)
+                }
+            }
+        } header: { Text("保留策略") } footer: {
+            Text("固定和收藏的记录不计入上限，也不会被自动清理。历史记录以明文保存在这台 Mac 上。")
+        }
+        Section("清理") {
+            LabeledContent("包括固定和收藏的记录") {
+                Button("清空全部历史…", role: .destructive) {
+                    backupCountForClear = StoreBackup.backupCount()
+                    isShowingClearConfirmation = true
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var privacySettings: some View {
+        Section("自动保护") {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.title2)
+                    .foregroundStyle(.green)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("自动忽略密码和临时剪贴板内容")
+                        .fontWeight(.medium)
+                    Text(
+                        "当密码管理器或其他应用把内容标记为机密、自动生成或临时时，ClipboardHistory 不会读取或保存它。"
+                    )
                     .font(.caption)
                     .foregroundStyle(.secondary)
-
-                if preferences.ignoredApplications.isEmpty {
-                    ContentUnavailableView(
-                        "没有忽略的应用",
-                        systemImage: "app.dashed",
-                        description: Text("需要时可以把密码管理器或其他应用添加到这里。")
-                    )
-                    .frame(maxWidth: .infinity, minHeight: 150)
-                } else {
-                    List(preferences.ignoredApplications) { application in
-                        ignoredApplicationRow(application)
-                    }
-                    .listStyle(.inset)
-                    .frame(height: 190)
                 }
 
-                HStack {
-                    Button("添加应用…") {
-                        chooseApplicationToIgnore()
-                    }
-                    Spacer()
+                Spacer()
+
+                Label("已开启", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            }
+        }
+
+        Section("忽略的应用") {
+            Text("从下列应用复制的任何内容都不会进入历史记录。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            if preferences.ignoredApplications.isEmpty {
+                ContentUnavailableView(
+                    "没有忽略的应用",
+                    systemImage: "app.dashed",
+                    description: Text("需要时可以把密码管理器或其他应用添加到这里。")
+                )
+                .frame(maxWidth: .infinity, minHeight: 150)
+            } else {
+                ForEach(preferences.ignoredApplications) { application in
+                    ignoredApplicationRow(application)
                 }
             }
 
-            Spacer(minLength: 0)
+            HStack {
+                Button("添加应用…") {
+                    chooseApplicationToIgnore()
+                }
+                Spacer()
+            }
         }
-        .padding(20)
     }
 
     // MARK: - History limit
