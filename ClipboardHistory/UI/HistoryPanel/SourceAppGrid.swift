@@ -51,6 +51,7 @@ struct SourceAppGrid: View {
                     }
                 }.padding(12)
             }
+            .modifier(PanelScrollIndicator())
             .overlay {
                 if apps.isEmpty { ContentUnavailableView("没有匹配的应用", systemImage: "square.grid.2x2") }
             }

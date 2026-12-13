@@ -6,14 +6,10 @@ import XCTest
 
 @MainActor
 final class PanelRenderTests: XCTestCase {
-    func testPreviewUsesSystemScrollerAndResetsOnChange() async throws {
-        let name = UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
-        let prefs = AppPreferences(defaults: defaults)
+    func testPreviewHidesSystemScrollerAndResetsOnChange() async throws {
         let preview = RichTextPreviewView(attributedString: NSAttributedString(
             string: String(repeating: "预览中保留当前阅读位置\n", count: 300)
-        )).environment(prefs)
+        ))
         let host = NSHostingView(rootView: preview)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 260),
                               styleMask: [.borderless], backing: .buffered, defer: false)
@@ -26,13 +22,13 @@ final class PanelRenderTests: XCTestCase {
             return view.subviews.lazy.compactMap { scrollView(in: $0) }.first
         }
         let scroll = try XCTUnwrap(scrollView(in: host))
-        XCTAssertTrue(scroll.hasVerticalScroller)
+        XCTAssertFalse(scroll.hasVerticalScroller)
         XCTAssertGreaterThan(try XCTUnwrap(scroll.documentView).frame.height, scroll.contentSize.height)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: 500))
         scroll.reflectScrolledClipView(scroll.contentView)
         let offset = scroll.contentView.bounds.minY
         XCTAssertGreaterThan(offset, 0)
-        host.rootView = RichTextPreviewView(attributedString: NSAttributedString(string: "另一条")).environment(prefs)
+        host.rootView = RichTextPreviewView(attributedString: NSAttributedString(string: "另一条"))
         try await Task.sleep(for: .milliseconds(100))
         host.layoutSubtreeIfNeeded()
         XCTAssertTrue(scrollView(in: host) === scroll)

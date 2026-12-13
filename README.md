@@ -23,7 +23,7 @@ Once enabled, recording saves text, rich text, images and file paths on this Mac
 
 ## Using the panel
 
-- Click the menu bar icon or press `⇧⌘C` to toggle the panel. It uses native macOS window behavior. Lists, the App grid and previews follow system scrollbar settings.
+- Click the menu bar icon or press `⇧⌘C` to toggle the panel. It uses native macOS window behavior. The history list, App grid, and text and file previews use a slim scrollbar without a track. It fades out after scrolling stops. Move the pointer to the right edge to reveal and drag it.
 - Search by content, filename or source app. Choose **App**, search for an app and click its icon or press Enter to browse its records. Use Back or Esc to return to the grid.
 - Click to preview, double-click to copy and close, or drag an item out. Right-click to copy, pin, favorite or delete. The preview button overrides your preference until the panel closes.
 - Undo a single deletion within 5 seconds using Undo or `⌘Z`. Batch cleanup, automatic cleanup and clearing all history cannot be undone.

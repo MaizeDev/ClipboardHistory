@@ -278,6 +278,7 @@ struct HistoryPanelDetailPane: View {
             .padding(.horizontal, 14)
             .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
         }
+        .modifier(PanelScrollIndicator())
         .task(id: fileURLs) {
             await loadFileThumbnails(for: fileURLs)
         }
