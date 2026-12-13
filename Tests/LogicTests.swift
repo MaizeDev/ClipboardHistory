@@ -3,7 +3,7 @@
 //  ClipboardHistory
 //
 //  轻量逻辑测试，不依赖 Xcode 测试 target，直接由
-//  `scripts/run_logic_tests.sh` 编译运行。
+//  `Tests/run_logic_tests.sh` 编译运行。
 //
 //  这些测试覆盖数据格式、搜索、历史和撤销恢复等纯逻辑，
 //  界面布局、快捷键和系统集成仍需要按人工验收清单检查。
