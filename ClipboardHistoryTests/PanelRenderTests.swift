@@ -6,7 +6,7 @@ import XCTest
 
 @MainActor
 final class PanelRenderTests: XCTestCase {
-    func testPreviewScrollbarSwitchPreservesReadingPosition() async throws {
+    func testPreviewUsesSystemScrollerAndResetsOnChange() async throws {
         let name = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
@@ -26,20 +26,17 @@ final class PanelRenderTests: XCTestCase {
             return view.subviews.lazy.compactMap { scrollView(in: $0) }.first
         }
         let scroll = try XCTUnwrap(scrollView(in: host))
-        XCTAssertFalse(scroll.hasVerticalScroller)
+        XCTAssertTrue(scroll.hasVerticalScroller)
         XCTAssertGreaterThan(try XCTUnwrap(scroll.documentView).frame.height, scroll.contentSize.height)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: 500))
         scroll.reflectScrolledClipView(scroll.contentView)
         let offset = scroll.contentView.bounds.minY
         XCTAssertGreaterThan(offset, 0)
-        for useSystem in [true, false] {
-            prefs.useSystemScrollbars = useSystem
-            try await Task.sleep(for: .milliseconds(100))
-            host.layoutSubtreeIfNeeded()
-            XCTAssertTrue(scrollView(in: host) === scroll)
-            XCTAssertEqual(scroll.hasVerticalScroller, useSystem)
-            XCTAssertEqual(scroll.contentView.bounds.minY, offset, accuracy: 1)
-        }
+        host.rootView = RichTextPreviewView(attributedString: NSAttributedString(string: "另一条")).environment(prefs)
+        try await Task.sleep(for: .milliseconds(100))
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(scrollView(in: host) === scroll)
+        XCTAssertEqual(scroll.contentView.bounds.minY, 0, accuracy: 1)
         withExtendedLifetime(window) {}
     }
 

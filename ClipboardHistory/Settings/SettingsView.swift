@@ -220,14 +220,6 @@ struct SettingsView: View {
                     Text(mode.rawValue).tag(mode)
                 }
             }
-            Toggle(isOn: $preferences.useSystemScrollbars) {
-                Text("使用系统滚动条")
-                Text("关闭时显示无底轨的细滑块，停止滚动后淡出。移到右侧边缘可拖动。")
-            }
-            Toggle(isOn: $preferences.useAppGrid) {
-                Text("用图标网格浏览 App")
-                Text("关闭后，在记录上方横向排列应用图标。")
-            }
         } header: { Text("浏览") } footer: {
             Text("自动模式下，单击记录或按方向键展开预览。搜索栏右侧按钮只影响本次打开。")
         }

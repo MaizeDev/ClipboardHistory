@@ -43,7 +43,7 @@ struct HistoryPanelContentView: View {
     ]
 
     private var showsGrid: Bool {
-        preferences.useAppGrid && viewState.selectedTypeFilter == .app && viewState.selectedAppBundleID == nil
+        viewState.selectedTypeFilter == .app && viewState.selectedAppBundleID == nil
     }
 
     private var showsPreview: Bool { viewState.showsPreview(preferences.previewMode) }
@@ -64,11 +64,7 @@ struct HistoryPanelContentView: View {
                     SourceAppGrid()
                 } else {
                     if viewState.selectedTypeFilter == .app {
-                        if preferences.useAppGrid {
-                            appHeader
-                        } else {
-                            sourceAppPicker.padding(.horizontal, 8).padding(.bottom, 6)
-                        }
+                        appHeader
                     }
                     records
                 }
@@ -190,42 +186,6 @@ struct HistoryPanelContentView: View {
             chips: Self.categoryChips,
             selection: Binding(get: { viewState.selectedTypeFilter }, set: viewState.selectCategory)
         )
-    }
-
-    private var sourceAppPicker: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(sourceApps) { app in
-                    Button {
-                        viewState.selectedAppBundleID = app.id
-                    } label: {
-                        Image(nsImage: app.icon)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 25, height: 25)
-                            .padding(4)
-                            .background(
-                                viewState.selectedAppBundleID == app.id
-                                    ? SpotlightTheme.chipSelected
-                                    : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .help(app.name)
-                    .accessibilityLabel(app.name)
-                    .accessibilityAddTraits(
-                        viewState.selectedAppBundleID == app.id ? .isSelected : []
-                    )
-                }
-            }
-            .padding(.horizontal, 4)
-        }
-        .frame(height: 38)
-        .scrollIndicators(.hidden)
-        .padding(.horizontal, 8)
-        .background(SpotlightTheme.chipFill)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private var sourceApps: [SourceApp] { SourceApp.grouped(store.rows) }

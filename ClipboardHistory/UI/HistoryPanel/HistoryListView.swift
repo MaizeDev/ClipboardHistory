@@ -240,7 +240,6 @@ struct HistoryListView: View {
                     .padding(.top, 4)
                     .padding(.bottom, 8)
                 }
-                .modifier(PanelScrollIndicator())
                 .onChange(of: selectedItemID) {
                     guard let selectedItemID else {
                         return

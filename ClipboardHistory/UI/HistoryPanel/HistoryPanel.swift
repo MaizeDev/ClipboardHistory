@@ -151,7 +151,7 @@ final class HistoryPanel: NSPanel {
             return
         }
 
-        let appMode = preferences.useAppGrid && viewState.selectedTypeFilter == .app
+        let appMode = viewState.selectedTypeFilter == .app
         let inGrid = appMode && viewState.selectedAppBundleID == nil
         if inGrid, viewState.searchText.isEmpty,
            event.modifierFlags.intersection([.command, .control, .shift, .option]).isEmpty,
