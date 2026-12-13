@@ -1,19 +1,31 @@
-# macOS
-.DS_Store
+# Only source, project configuration, and essential public documentation
+/*
+!/.gitignore
+!/ClipboardHistory/
+!/ClipboardHistoryTests/
+!/Tests/
+!/ClipboardHistory.xcodeproj/
+!/README.md
+!/README-zh.md
+!/LICENSE
+!/PRIVACY.md
+!/docs/
+/docs/*
+!/docs/INSTALL-GUIDE.txt
 
-# Xcode per-user state
+# macOS and Xcode local state
+.DS_Store
 xcuserdata/
 *.xcuserstate
 
-# Build and release output
+# Build, distribution, and dependency caches
 DerivedData/
 build/
 dist/
-
-# Swift Package Manager local state
 .build/
 .swiftpm/
-
-# Python bytecode (vendored DMG packaging libraries)
+*.dmg
+*.xcarchive
+*.xcresult
 __pycache__/
 *.pyc

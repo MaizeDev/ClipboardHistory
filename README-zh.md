@@ -9,7 +9,7 @@
 ## 安装
 
 1. 打开项目的 [Releases 页面](../../releases/latest)。
-2. 下载最新的 `ClipboardHistory-v*.dmg`。
+2. 下载最新的 `ClipboardHistory-*.dmg`。
 3. 打开 DMG，把 `ClipboardHistory` 拖到“应用程序”。
 4. 第一次启动后，应用图标会出现在菜单栏。
 
@@ -76,12 +76,6 @@ xcodebuild \
   build
 ```
 
-运行轻量逻辑测试（不依赖 Xcode 测试 target，覆盖文件路径存储、搜索、历史和撤销恢复）：
-
-```bash
-./scripts/run_logic_tests.sh
-```
-
 ## 打包 DMG
 
 DMG 打包由单独安装的 `dmgkit` 负责，详见 dmgkit 项目的 README。设置发布版本号、构建 Release 版 App，再打包：
@@ -96,10 +90,11 @@ xcodebuild -project ClipboardHistory.xcodeproj \
   MARKETING_VERSION="$VERSION" \
   CURRENT_PROJECT_VERSION=5 \
   build
-make-dmg build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app -v "$VERSION" -o dist
+make-dmg build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app \
+  -v "$VERSION" -o dist --guide docs/INSTALL-GUIDE.txt
 ```
 
-`make-dmg` 根据参数和 Info.plist 读取名称/版本，生成 DMG 并校验磁盘映像。该打包步骤不会对 App 签名或公证。临时签名构建仅适合本机测试；公开正式版应使用 Developer ID 签名并完成 Apple 公证。详见 [docs/RELEASING.md](docs/RELEASING.md) 和 dmgkit 项目中的 README。
+`make-dmg` 根据参数和 Info.plist 读取名称/版本，生成 DMG 并校验磁盘映像。该打包步骤不会对 App 签名或公证。临时签名构建仅适合本机测试；公开正式版应使用 Developer ID 签名并完成 Apple 公证。详细打包参数见 dmgkit 项目中的 README。
 
 ## 开源许可
 

@@ -9,7 +9,7 @@ A lightweight, open-source clipboard history app for macOS that keeps all data o
 ## Installation
 
 1. Open the project's [Releases page](../../releases/latest).
-2. Download the latest `ClipboardHistory-v*.dmg`.
+2. Download the latest `ClipboardHistory-*.dmg`.
 3. Open the DMG and drag `ClipboardHistory` into Applications.
 4. Launch the app. Its icon will appear in the menu bar.
 
@@ -76,12 +76,6 @@ xcodebuild \
   build
 ```
 
-Run the lightweight logic tests (no Xcode test target required; covers file payloads, search, history management, and undo/restore):
-
-```bash
-./scripts/run_logic_tests.sh
-```
-
 ## Packaging a DMG
 
 DMG creation is handled by the separately installed `dmgkit`; see its README in the dmgkit project. Set the release version, build the Release app, then package it:
@@ -96,10 +90,11 @@ xcodebuild -project ClipboardHistory.xcodeproj \
   MARKETING_VERSION="$VERSION" \
   CURRENT_PROJECT_VERSION=5 \
   build
-make-dmg build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app -v "$VERSION" -o dist
+make-dmg build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app \
+  -v "$VERSION" -o dist --guide docs/INSTALL-GUIDE.txt
 ```
 
-`make-dmg` reads the app name and version from its arguments/Info.plist, creates the DMG, and verifies its disk-image checksum. This packaging step does not sign or notarize the app. Ad-hoc builds are suitable only for local testing; public production releases should be signed with a Developer ID certificate and notarized by Apple. See [docs/RELEASING.md](docs/RELEASING.md) and the dmgkit project README.
+`make-dmg` reads the app name and version from its arguments/Info.plist, creates the DMG, and verifies its disk-image checksum. This packaging step does not sign or notarize the app. Ad-hoc builds are suitable only for local testing; public production releases should be signed with a Developer ID certificate and notarized by Apple. See the dmgkit project README for packaging options.
 
 ## License
 
