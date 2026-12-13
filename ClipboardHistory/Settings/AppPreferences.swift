@@ -45,6 +45,10 @@ final class AppPreferences {
 
     private static let defaultHistoryCount = 1_000
 
+    var animatePanel: Bool {
+        didSet { defaults.set(animatePanel, forKey: "animatePanel") }
+    }
+
     var useGlass: Bool {
         didSet { defaults.set(useGlass, forKey: "useGlass") }
     }
@@ -138,6 +142,7 @@ final class AppPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        animatePanel = defaults.object(forKey: "animatePanel") as? Bool ?? true
         useGlass = defaults.object(forKey: "useGlass") as? Bool ?? true
         useAppGrid = defaults.object(forKey: "useAppGrid") as? Bool ?? true
         previewMode = defaults.string(forKey: "previewMode").flatMap(PanelPreviewMode.init) ?? .automatic

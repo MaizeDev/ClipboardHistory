@@ -22,6 +22,8 @@ final class HistoryPanel: NSPanel {
 
     private let viewState = HistoryPanelViewState()
     private var lastResignHideDate = Date.distantPast
+    private var entranceTimer: Timer?
+    private var entranceTarget: NSPoint?
     private var pendingNotice: String?
     private var openingChangeCount = 0
     private var closedAt = Date.distantPast
@@ -93,6 +95,9 @@ final class HistoryPanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .rightMouseDown || event.type == .keyDown {
+            finishEntrance()
+        }
         // Do not reflow the list between mouseDown and the start of a drag.
         if event.type == .leftMouseDown {
             if event.locationInWindow.y >= frame.height - SpotlightTheme.panelPadding - 40,
@@ -287,7 +292,8 @@ final class HistoryPanel: NSPanel {
 
         openingChangeCount = NSPasteboard.general.changeCount
         viewState.noteShown()
-        positionOnPointerScreen()
+        let display = positionOnPointerScreen()
+        beginEntrance(on: display)
         makeKeyAndOrderFront(nil)
         requestSearchFocus()
 
@@ -306,6 +312,7 @@ final class HistoryPanel: NSPanel {
     }
 
     func hide() {
+        finishEntrance()
         closedAt = Date()
         rememberPosition()
         orderOut(nil)
@@ -421,7 +428,7 @@ final class HistoryPanel: NSPanel {
         // 面板在 resignKey() 中自行收起。不要再让 AppKit 隐藏一次，
         // 否则状态栏按钮切换时可能与自动失焦隐藏的时序冲突。
         hidesOnDeactivate = false
-        animationBehavior = .utilityWindow
+        animationBehavior = .none
         collectionBehavior = [
             .canJoinAllSpaces,
             .fullScreenAuxiliary,
@@ -460,10 +467,71 @@ final class HistoryPanel: NSPanel {
         )
         .environment(store)
 
-        contentView = NSHostingView(rootView: rootView)
+        let host = NSHostingView(rootView: rootView)
+        host.wantsLayer = true
+        contentView = host
     }
 
-    private func positionOnPointerScreen() {
+    // Animate a fixed-size hosting view, not the SwiftUI layout. Move the window itself
+    // so the first frame is not clipped to the final panel bounds.
+    private func beginEntrance(on display: NSScreen?) {
+        guard preferences.animatePanel, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              let display, let host = contentView, let layer = host.layer else { return }
+        host.layoutSubtreeIfNeeded()
+        let start = HistoryPanelPlacement.notchOrigin(
+            screen: display.frame, topInset: display.safeAreaInsets.top,
+            left: display.auxiliaryTopLeftArea, right: display.auxiliaryTopRightArea, panelSize: frame.size
+        )
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        fade.duration = 0.12
+        layer.add(fade, forKey: "panelFade")
+        guard let start else { return }
+
+        let target = frame.origin
+        entranceTarget = target
+        setFrameOrigin(start)
+        let duration = 0.28
+        let scale: CGFloat = 0.16
+        // Keep the top edge centered while the layer expands, regardless of its anchor.
+        let offsetX = (0.5 - layer.anchorPoint.x) * host.bounds.width
+        let offsetY = ((host.isFlipped ? 0 : 1) - layer.anchorPoint.y) * host.bounds.height
+        let transform = CATransform3DMakeTranslation(offsetX * (1 - scale), offsetY * (1 - scale), 0)
+        let expand = CABasicAnimation(keyPath: "transform")
+        expand.fromValue = CATransform3DScale(transform, scale, scale, 1)
+        expand.toValue = CATransform3DIdentity
+        expand.duration = duration
+        expand.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 0.76, 0.30, 1)
+        layer.add(expand, forKey: "panelExpand")
+
+        let began = CACurrentMediaTime()
+        let timer = Timer(timeInterval: 1 / Double(max(60, display.maximumFramesPerSecond)), repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self, self.entranceTarget != nil else { timer.invalidate(); return }
+                let t = (CACurrentMediaTime() - began) / duration
+                guard t < 1 else { self.finishEntrance(); return }
+                let progress = 1 - pow(1 - t, 3)
+                self.setFrameOrigin(NSPoint(x: start.x + (target.x - start.x) * progress,
+                                            y: start.y + (target.y - start.y) * progress))
+            }
+        }
+        entranceTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func finishEntrance() {
+        contentView?.layer?.removeAnimation(forKey: "panelFade")
+        guard let target = entranceTarget else { return }
+        entranceTarget = nil
+        entranceTimer?.invalidate()
+        entranceTimer = nil
+        contentView?.layer?.removeAnimation(forKey: "panelExpand")
+        setFrameOrigin(target)
+    }
+
+    @discardableResult
+    private func positionOnPointerScreen() -> NSScreen? {
         let screens = NSScreen.screens
         let pointerLocation = NSEvent.mouseLocation
         let screenIndex = HistoryPanelPlacement.screenIndex(
@@ -476,7 +544,7 @@ final class HistoryPanel: NSPanel {
 
         guard let targetScreen else {
             center()
-            return
+            return nil
         }
 
         let targetFrame = HistoryPanelPlacement.frame(
@@ -486,6 +554,7 @@ final class HistoryPanel: NSPanel {
         )
 
         setFrame(targetFrame, display: false)
+        return targetScreen
     }
 
     private func requestSearchFocus() {

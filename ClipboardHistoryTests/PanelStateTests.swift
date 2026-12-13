@@ -3,6 +3,16 @@ import XCTest
 
 @MainActor
 final class PanelStateTests: XCTestCase {
+    func testNotchUsesTargetDisplayAndRequiresCameraHousing() {
+        let screen = CGRect(x: -1600, y: 100, width: 1600, height: 1000)
+        let size = CGSize(width: 680, height: 620)
+        let left = CGRect(x: -1600, y: 1060, width: 710, height: 40)
+        let right = CGRect(x: -710, y: 1060, width: 710, height: 40)
+        let origin = HistoryPanelPlacement.notchOrigin(screen: screen, topInset: 40, left: left, right: right, panelSize: size)
+        XCTAssertEqual(origin, CGPoint(x: -1140, y: 440))
+        XCTAssertNil(HistoryPanelPlacement.notchOrigin(screen: screen, topInset: 0, left: nil, right: nil, panelSize: size))
+    }
+
     func testGridGroupsByIdentifierAndResetsSearch() {
         let rows = ["one", "one", "other"].map { id in
             HistoryRow(item: HistoryItem(contentData: Data(), contentType: .text,
