@@ -54,7 +54,7 @@ Right-click the menu bar icon and choose **偏好设置…** (Preferences).
 | 隐私与权限 · Privacy & Permissions | Check recording and system access or ignore apps |
 | 关于 · About | View the version and build number, check for updates or open project and support links |
 
-Choose **检查更新** (Check for Updates) in About to check the latest stable GitHub release. If an update is available, choose **前往下载…** to open its release page and follow the installation steps above. The app does not check for or install updates automatically.
+Choose **检查更新** (Check for Updates) in About to check the latest stable GitHub release. If an update is available, choose **前往下载…** to open its release page and follow the installation steps above. Daily checks are optional and off by default. Choose a local time in About. When ↑ appears alongside the menu bar icon, right-click to review the update.
 
 ### Can I copy an item after the original moves?
 

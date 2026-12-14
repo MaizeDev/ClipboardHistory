@@ -13,15 +13,47 @@ final class SoftwareUpdateChecker {
     private static let endpoint = URL(string: "https://api.github.com/repos/MaizeDev/ClipboardHistory/releases/latest")!
 
     let currentVersion: String
+    let schedule: UpdateSchedule
+    @ObservationIgnored var onReminder: (String?) -> Void = { _ in }
+    @ObservationIgnored private var scheduledCheck: Task<Void, Never>?
     private(set) var state: State = .idle
 
-    init(currentVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") {
+    func start() {
+        schedule.start { [weak self] in
+            guard let self else { return }
+            scheduledCheck = Task { [weak self] in
+                guard let self, self.schedule.enabled else { return }
+                await self.check(automatic: true)
+            }
+        }
+    }
+
+    func stop() {
+        schedule.stop()
+        scheduledCheck?.cancel()
+    }
+
+    init(currentVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—",
+         defaults: UserDefaults? = nil) {
+        schedule = UpdateSchedule(defaults: defaults)
         self.currentVersion = currentVersion
     }
 
-    func check(load: (URLRequest) async throws -> (Data, URLResponse) = fetchRelease) async {
+    func check(automatic: Bool = false, load: (URLRequest) async throws -> (Data, URLResponse) = fetchRelease) async {
         guard state != .checking else { return }
+        let previous = state
         state = .checking
+        defer {
+            if automatic && (!schedule.enabled || Task.isCancelled) {
+                state = previous
+            } else if automatic, case .failed = state, case .available = previous {
+                state = previous
+            } else if case let .available(version, _) = state {
+                onReminder("发现新版本 \(version)…")
+            } else if state == .upToDate {
+                onReminder(nil)
+            }
+        }
         var request = URLRequest(url: Self.endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("ClipboardHistory", forHTTPHeaderField: "User-Agent")

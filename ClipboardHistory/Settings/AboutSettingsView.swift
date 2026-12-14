@@ -30,6 +30,18 @@ struct AboutSettingsView: View {
         }
 
         Section {
+            Toggle("每天自动检查更新", isOn: Binding(
+                get: { updates.schedule.enabled },
+                set: { updates.schedule.configure(enabled: $0, minute: updates.schedule.minute) }
+            ))
+            if updates.schedule.enabled {
+                DatePicker("检查时间", selection: checkTime, displayedComponents: .hourAndMinute)
+            }
+        } footer: {
+            Text("发现新版时，菜单栏图标旁会显示 ↑。右键点按图标查看更新。")
+        }
+
+        Section {
             projectLink("项目主页", icon: "chevron.left.forwardslash.chevron.right", path: "")
             projectLink("版本记录", icon: "clock.arrow.circlepath", path: "releases")
             projectLink("反馈问题", icon: "bubble.left.and.bubble.right", path: "issues")
@@ -42,6 +54,17 @@ struct AboutSettingsView: View {
                 Spacer()
                 Link("MIT 许可证", destination: project.appending(path: "blob/main/LICENSE"))
             }
+        }
+    }
+
+    private var checkTime: Binding<Date> {
+        Binding {
+            let minute = updates.schedule.minute
+            return Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: .now) ?? .now
+        } set: { date in
+            let calendar = Calendar.current
+            let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+            updates.schedule.configure(enabled: true, minute: minute)
         }
     }
 

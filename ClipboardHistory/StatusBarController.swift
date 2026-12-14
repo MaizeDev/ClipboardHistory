@@ -13,6 +13,7 @@ final class StatusBarController: NSObject {
     private let access: RecordingAccess
     private let statusItem: NSStatusItem
     private let contextMenu = NSMenu()
+    private let updateMenuItem = NSMenuItem()
     private let pauseMenuItem = NSMenuItem()
     private let isRecordingPaused: () -> Bool
     private let onToggleRecordingPaused: () -> Void
@@ -85,10 +86,24 @@ final class StatusBarController: NSObject {
 
         contextMenu.addItem(pauseMenuItem)
         contextMenu.addItem(.separator())
+        updateMenuItem.target = self
+        updateMenuItem.action = #selector(openUpdate)
+        updateMenuItem.isHidden = true
+        contextMenu.addItem(updateMenuItem)
         contextMenu.addItem(settingsItem)
         contextMenu.addItem(.separator())
         contextMenu.addItem(quitItem)
     }
+
+    func setUpdateReminder(_ title: String?) {
+        updateMenuItem.isHidden = title == nil
+        updateMenuItem.title = title ?? ""
+        statusItem.button?.title = title == nil ? "" : " ↑"
+        statusItem.button?.imagePosition = title == nil ? .imageOnly : .imageLeading
+        statusItem.button?.toolTip = title.map { $0 + " 右键点按查看" }
+    }
+
+    @objc private func openUpdate() { onOpenSettings(.about) }
 
     /// 根据是否暂停记录，更新菜单栏图标和菜单项标题。
     func refreshAppearance() {

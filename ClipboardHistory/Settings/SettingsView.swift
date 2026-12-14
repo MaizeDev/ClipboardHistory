@@ -22,7 +22,7 @@ struct SettingsView: View {
     /// 用来在设置自动删除之前，告诉用户会有多少条被删除。
     let expiredItemCount: (Int) -> Int
 
-    @State private var updates = SoftwareUpdateChecker()
+    var updates = SoftwareUpdateChecker()
 
     @State
     private var launchAtLogin = LaunchAtLoginManager()

@@ -13,6 +13,7 @@ final class SettingsWindowController {
     private let windowController: NSWindowController
 
     init(
+        updates: SoftwareUpdateChecker,
         access: RecordingAccess,
         cleanup: InvalidCleanup,
         preferences: AppPreferences,
@@ -26,6 +27,7 @@ final class SettingsWindowController {
                 onClearHistory: onClearHistory,
                 unprotectedItemCount: unprotectedItemCount,
                 expiredItemCount: expiredItemCount,
+                updates: updates,
                 cleanup: cleanup,
                 access: access,
                 navigation: navigation

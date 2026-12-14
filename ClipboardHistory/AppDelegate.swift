@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let preferences = AppPreferences()
 
+    private let updates = SoftwareUpdateChecker(defaults: .standard)
     private var access: RecordingAccess?
     private var statusBarController: StatusBarController?
     private var historyManager: HistoryManager?
@@ -90,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         let settingsController = SettingsWindowController(
+            updates: updates,
             access: access,
             cleanup: cleanup,
             preferences: preferences,
@@ -120,6 +122,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.openSettings(page: page)
             }
         )
+
+        updates.onReminder = { [weak self] title in
+            self?.statusBarController?.setUpdateReminder(title)
+        }
+        updates.start()
 
         if access.state == .started {
             startMonitoring()
@@ -273,6 +280,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(
         _ notification: Notification
     ) {
+        updates.stop()
         cleanupSchedule?.stop()
         retentionTimer?.invalidate()
         retentionTimer = nil
