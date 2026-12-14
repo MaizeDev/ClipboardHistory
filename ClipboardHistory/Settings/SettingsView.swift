@@ -331,9 +331,6 @@ struct SettingsView: View {
                     Text("版本 \(version)（\(build)）").foregroundStyle(.secondary)
                 }
             }
-            if let access {
-                Button("查看使用引导…", action: access.showGuide)
-            }
         }
     }
 

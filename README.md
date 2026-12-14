@@ -17,7 +17,7 @@ This open-source release is ad-hoc signed and is not notarized. macOS may block 
 
 ## Start recording
 
-On first launch, review the privacy settings or choose **开始记录** (Start Recording). Choosing **稍后开始** (Later) or closing the guide keeps recording off across restarts. To start later, right-click the menu bar icon, choose **开始记录…** and confirm in the guide. Existing installations continue recording after an upgrade.
+On first launch, Privacy & Permissions opens. Recording stays off across restarts until you choose **开始记录** (Start Recording). To return later, right-click the menu bar icon and choose **开始记录…** to open Privacy & Permissions. Existing installations continue recording after an upgrade.
 
 Once enabled, recording saves text, rich text, images and file paths on this Mac without additional encryption. Pausing from the menu lasts until you resume or restart. **Preferences → 隐私与权限** shows recording status separately from the system clipboard policy. System Default does not guarantee access. If the policy is Always Deny, search for clipboard access in System Settings to change it.
 
@@ -51,8 +51,8 @@ Right-click the menu bar icon and choose **偏好设置…** (Preferences).
 | 历史记录 · History | Limit ordinary records by count or age since capture |
 | 清理 · Cleanup | Check missing files, schedule daily cleanup or clear history and optionally delete backups |
 | 文件与图片 · Files & Images | Show image paths, save small file copies, link a screenshot folder and identify screenshot sources |
-| 隐私与权限 · Privacy & Permissions | Check recording and system access, ignore apps or reopen the guide |
-| 关于 · About | View the version and build number or reopen the guide |
+| 隐私与权限 · Privacy & Permissions | Check recording and system access or ignore apps |
+| 关于 · About | View the version and build number |
 
 ### Can I copy an item after the original moves?
 

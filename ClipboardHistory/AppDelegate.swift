@@ -14,7 +14,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let preferences = AppPreferences()
 
-    private var guide: GuideWindowController?
     private var access: RecordingAccess?
     private var statusBarController: StatusBarController?
     private var historyManager: HistoryManager?
@@ -53,7 +52,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let access = RecordingAccess(defaults: .standard)
         self.access = access
         access.onStart = { [weak self] in self?.startMonitoring() }
-        access.showGuide = { [weak self] in self?.guide?.show() }
         let pasteService = PasteService()
         let cleanup = InvalidCleanup(manager: manager, defaults: .standard)
         cleanupSchedule = cleanup.schedule
@@ -107,9 +105,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         settingsWindowController = settingsController
 
-        guide = GuideWindowController(access: access) { [weak settingsController] in
-            settingsController?.show(page: .privacy)
-        }
         statusBarController = StatusBarController(
             access: access,
             isRecordingPaused: { [weak self] in
@@ -130,7 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startMonitoring()
         } else if access.state == .firstLaunch {
             access.deferStart()
-            guide?.show()
+            settingsController.show(page: .privacy)
         }
 
         // 启动时清理一次过期和超限的记录，之后每小时检查一次。

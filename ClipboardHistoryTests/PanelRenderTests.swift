@@ -93,8 +93,6 @@ final class PanelRenderTests: XCTestCase {
         try check(panel, size, "dialog")
         state.prepareForNextPresentation()
         let access = RecordingAccess(defaults: defaults)
-        let guide = RecordingGuide(access: access, privacy: {}, close: {})
-        try check(guide, NSHostingView(rootView: guide).fittingSize, "guide")
         let navigation = SettingsNavigation()
         let settings = SettingsView(preferences: prefs, onClearHistory: { _ in }, unprotectedItemCount: { 0 }, expiredItemCount: { _ in 0 }, cleanup: cleanup, access: access, navigation: navigation)
         for page in SettingsPage.allCases {

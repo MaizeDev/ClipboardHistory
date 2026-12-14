@@ -9,7 +9,6 @@ final class RecordingAccess {
     private(set) var state: State
     private(set) var policy: NSPasteboard.AccessBehavior = .default
     @ObservationIgnored var onStart: () -> Void = {}
-    @ObservationIgnored var showGuide: () -> Void = {}
 
     /// Called before opening the store or writing its schema version, including on an empty upgrade.
     static func bootstrap(defaults: UserDefaults, storeExists: Bool) {

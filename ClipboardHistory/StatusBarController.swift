@@ -156,7 +156,10 @@ final class StatusBarController: NSObject {
 
     @objc
     private func toggleRecordingPaused() {
-        guard access.state == .started else { access.showGuide(); return }
+        guard access.state == .started else {
+            onOpenSettings(.privacy)
+            return
+        }
         onToggleRecordingPaused()
         refreshAppearance()
     }
