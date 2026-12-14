@@ -13,7 +13,7 @@
 3. 打开 DMG，把 `ClipboardHistory` 拖到“应用程序”。
 4. 第一次启动后，应用图标会出现在菜单栏。
 
-本开源版本使用 ad-hoc 签名，未经过 Apple 公证。macOS 可能会阻止从互联网下载的 App。如果遇到这种情况，请先核对 Release 页面公布的 DMG SHA-256；确认这是你信任的官方构建后，可按[安装说明](docs/INSTALL-GUIDE.txt)在“隐私与安全性”中单独批准此 App，无需关闭 Gatekeeper。不要对来源不可信的文件这样操作。
+任何人都可以从 Releases 下载安装，无需开发者账号。DMG 未签名，App 仅使用本地临时签名（ad-hoc），未使用 Developer ID 签名或 Apple 公证。macOS 可能会阻止从互联网下载的 App。如果遇到这种情况，请先核对 Release 页面公布的 DMG SHA-256；确认这是你信任的官方构建后，可按[安装说明](docs/INSTALL-GUIDE.txt)在“隐私与安全性”中单独批准此 App，无需关闭 Gatekeeper。不要对来源不可信的文件这样操作。
 
 ## 开始记录
 
@@ -117,12 +117,15 @@ xcodebuild -project ClipboardHistory.xcodeproj \
   -derivedDataPath build/ReleaseDerivedData \
   MARKETING_VERSION="$VERSION" \
   CURRENT_PROJECT_VERSION=5 \
+  CODE_SIGNING_ALLOWED=NO \
   build
-make-dmg build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app \
-  -v "$VERSION" -o dist --guide docs/INSTALL-GUIDE.txt
+APP="build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app"
+codesign --force --sign - "$APP"
+codesign --verify --deep --strict "$APP"
+make-dmg "$APP" -v "$VERSION" -o dist --guide docs/INSTALL-GUIDE.txt
 ```
 
-`make-dmg` 根据参数和 Info.plist 读取名称/版本，生成 DMG 并校验磁盘映像。该打包步骤不会对 App 签名或公证。临时签名构建仅适合本机测试；公开正式版应使用 Developer ID 签名并完成 Apple 公证。详细打包参数见 dmgkit 项目中的 README。
+公开发布无需付费开发者账号。构建时关闭 Xcode 签名，再为 App 添加兼容 Apple 芯片所需的本地临时签名。`make-dmg` 创建并校验 DMG，不对镜像签名或公证。
 
 ## 开源许可
 

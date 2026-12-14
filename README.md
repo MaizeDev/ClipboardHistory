@@ -13,7 +13,7 @@ A lightweight, open-source clipboard history app for macOS that keeps all data o
 3. Open the DMG and drag `ClipboardHistory` into Applications.
 4. Launch the app. Its icon will appear in the menu bar.
 
-This open-source release is ad-hoc signed and is not notarized. macOS may block an app downloaded from the Internet. If that happens, first verify the DMG SHA-256 shown on the Release page. If you trust the official build, the [installation guide](docs/INSTALL-GUIDE.txt) explains how to approve this app through Privacy & Security without disabling Gatekeeper. Do not do this for files from an untrusted source.
+Anyone can download and install the app from Releases without a developer account. The DMG is unsigned. The app has only a local ad-hoc signature, with no Developer ID signature or Apple notarization. macOS may block an app downloaded from the Internet. If that happens, first verify the DMG SHA-256 shown on the Release page. If you trust the official build, the [installation guide](docs/INSTALL-GUIDE.txt) explains how to approve this app through Privacy & Security without disabling Gatekeeper. Do not do this for files from an untrusted source.
 
 ## Start recording
 
@@ -117,12 +117,15 @@ xcodebuild -project ClipboardHistory.xcodeproj \
   -derivedDataPath build/ReleaseDerivedData \
   MARKETING_VERSION="$VERSION" \
   CURRENT_PROJECT_VERSION=5 \
+  CODE_SIGNING_ALLOWED=NO \
   build
-make-dmg build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app \
-  -v "$VERSION" -o dist --guide docs/INSTALL-GUIDE.txt
+APP="build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app"
+codesign --force --sign - "$APP"
+codesign --verify --deep --strict "$APP"
+make-dmg "$APP" -v "$VERSION" -o dist --guide docs/INSTALL-GUIDE.txt
 ```
 
-`make-dmg` reads the app name and version from its arguments/Info.plist, creates the DMG, and verifies its disk-image checksum. This packaging step does not sign or notarize the app. Ad-hoc builds are suitable only for local testing; public production releases should be signed with a Developer ID certificate and notarized by Apple. See the dmgkit project README for packaging options.
+Public releases require no paid developer account. The build disables Xcode signing, then applies a local ad-hoc signature to the app for Apple silicon compatibility. `make-dmg` creates and verifies the DMG without signing or notarizing it.
 
 ## License
 
