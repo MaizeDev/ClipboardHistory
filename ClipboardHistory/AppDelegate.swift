@@ -126,6 +126,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updates.onReminder = { [weak self] title in
             self?.statusBarController?.setUpdateReminder(title)
         }
+        updates.install = { [weak self, weak cleanup] package, image in
+            guard let self, let cleanup else { throw UpdateError.readOnly }
+            let target = Bundle.main.bundleURL
+            let candidate = try await UpdateInstaller.prepare(package, image: image, target: target)
+            guard !cleanup.deleting, historyManager?.hasPendingCopies != true, !preferences.isRecordingPaused,
+                  NSApp.modalWindow == nil, !NSApp.windows.contains(where: { $0.attachedSheet != nil }) else {
+                try? FileManager.default.removeItem(at: candidate.deletingLastPathComponent())
+                throw UpdateError.busy
+            }
+            isReplacingApplication = true
+            historyPanel?.hide()
+            clipboardMonitor?.stop()
+            hotKeyManager?.stop()
+            do {
+                try await UpdateInstaller.install(candidate, at: target) { url in
+                    let configuration = NSWorkspace.OpenConfiguration()
+                    configuration.createsNewApplicationInstance = true
+                    let app = try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+                    guard app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+                          !app.isTerminated else { throw UpdateError.launch }
+                }
+                isReplacingApplication = false
+                NSApp.terminate(nil)
+            } catch {
+                isReplacingApplication = false
+                clipboardMonitor?.start()
+                hotKeyManager?.start()
+                throw error
+            }
+        }
         updates.start()
 
         if access.state == .started {
@@ -275,6 +305,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         settingsWindowController.show(page: page)
+    }
+
+    // 仅在交换应用和等待新版启动期间防止退出打断回滚。
+    private var isReplacingApplication = false
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        isReplacingApplication ? .terminateCancel : .terminateNow
     }
 
     func applicationWillTerminate(

@@ -102,6 +102,35 @@ final class PanelRenderTests: XCTestCase {
         }
     }
 
+    func testAboutFitsDownloadedUpdates() async throws {
+        for version in ["1.2.1", "1.3.0"] {
+            let updates = SoftwareUpdateChecker(currentVersion: "1.2.0")
+            defer { updates.stop() }
+            await updates.check { request in
+                let json = """
+                {"tag_name":"v\(version)","draft":false,"prerelease":false,"assets":[
+                {"name":"ClipboardHistory-\(version).dmg","size":4820480,"digest":"sha256:\(String(repeating: "a", count: 64))"}]}
+                """
+                let response = try XCTUnwrap(HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil))
+                return (Data(json.utf8), response)
+            }
+            let navigation = SettingsNavigation()
+            navigation.page = .about
+            let settings = SettingsView(preferences: AppPreferences(), onClearHistory: { _ in },
+                                        unprotectedItemCount: { 0 }, expiredItemCount: { _ in 0 },
+                                        updates: updates, navigation: navigation)
+            let size = CGSize(width: 720, height: 480)
+            try check(settings, size, "available-\(version)")
+            updates.download { _, _ in
+                FileManager.default.temporaryDirectory.appending(component: UUID().uuidString).appending(component: "test.dmg")
+            }
+            for _ in 0..<100 where updates.transfer != .ready { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertEqual(updates.transfer, .ready)
+            updates.showRestartPrompt = false
+            try check(settings, size, "dark-ready-\(version)")
+        }
+    }
+
     private func check(_ view: some View, _ size: CGSize, _ name: String) throws {
         let host = NSHostingView(rootView: view.environment(\.colorScheme, name == "apps" || name.hasPrefix("dark-") ? .dark : .light))
         host.appearance = NSAppearance(named: name == "apps" || name.hasPrefix("dark-") ? .darkAqua : .aqua)

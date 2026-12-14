@@ -142,6 +142,7 @@ final class HistoryManager {
         return try modelContext.fetch(descriptor).first
     }
 
+    var hasPendingCopies: Bool { !pendingCopies.isEmpty }
     private var pendingCopies: [UUID: Date] = [:]
 
     func beginCopy(id: UUID, date: Date) { pendingCopies[id] = date }
