@@ -1,6 +1,7 @@
 # Only source, project configuration, and essential public documentation
 /*
 !/.gitignore
+!/AGENTS.md
 !/ClipboardHistory/
 !/ClipboardHistoryTests/
 !/Tests/
