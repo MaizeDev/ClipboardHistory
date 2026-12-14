@@ -52,7 +52,9 @@ Right-click the menu bar icon and choose **偏好设置…** (Preferences).
 | 清理 · Cleanup | Check missing files, schedule daily cleanup or clear history and optionally delete backups |
 | 文件与图片 · Files & Images | Show image paths, save small file copies, link a screenshot folder and identify screenshot sources |
 | 隐私与权限 · Privacy & Permissions | Check recording and system access or ignore apps |
-| 关于 · About | View the version and build number |
+| 关于 · About | View the version and build number, check for updates or open project and support links |
+
+Choose **检查更新** (Check for Updates) in About to check the latest stable GitHub release. If an update is available, choose **前往下载…** to open its release page and follow the installation steps above. The app does not check for or install updates automatically.
 
 ### Can I copy an item after the original moves?
 

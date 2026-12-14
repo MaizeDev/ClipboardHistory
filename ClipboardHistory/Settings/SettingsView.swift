@@ -22,6 +22,8 @@ struct SettingsView: View {
     /// 用来在设置自动删除之前，告诉用户会有多少条被删除。
     let expiredItemCount: (Int) -> Int
 
+    @State private var updates = SoftwareUpdateChecker()
+
     @State
     private var launchAtLogin = LaunchAtLoginManager()
 
@@ -69,7 +71,7 @@ struct SettingsView: View {
                     case .cleanup: cleanupSettings
                     case .files: fileSettings
                     case .privacy: privacySettings
-                    case .about: aboutSettings
+                    case .about: AboutSettingsView(updates: updates)
                     }
                 }
                 .id(navigation.page)
@@ -315,21 +317,6 @@ struct SettingsView: View {
                     backupCountForClear = StoreBackup.backupCount()
                     isShowingClearConfirmation = true
                 }.disabled(cleanup?.available != true || cleanup?.deleting == true)
-            }
-        }
-    }
-
-    private var aboutSettings: some View {
-        Section {
-            HStack(spacing: 14) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().frame(width: 64, height: 64).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("ClipboardHistory").font(.title2.bold())
-                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
-                    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
-                    Text("版本 \(version)（\(build)）").foregroundStyle(.secondary)
-                }
             }
         }
     }
