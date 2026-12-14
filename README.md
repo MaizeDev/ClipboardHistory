@@ -54,7 +54,11 @@ Right-click the menu bar icon and choose **偏好设置…** (Preferences).
 | 隐私与权限 · Privacy & Permissions | Check recording and system access or ignore apps |
 | 关于 · About | View the version and build number, check for updates or open project and support links |
 
-Choose **检查更新** (Check for Updates) in About to check the latest stable GitHub release. If an update is available, choose **前往下载…** to open its release page and follow the installation steps above. Daily checks are optional and off by default. Choose a local time in About. When ↑ appears alongside the menu bar icon, right-click to review the update.
+In About, choose **检查更新** (Check for Updates) to check the latest stable GitHub release. Daily checks are off by default. You can set a local time for them. They only notify you. Right-click the menu bar icon when ↑ appears to review the update.
+
+Choose **更新** (Update) to download the DMG. You can follow the progress or cancel. After checking the size and SHA-256, the app asks whether to install and restart. Choose **稍后** (Later) to resume from About before quitting. To skip that prompt for this download only, select **本次下载完成后自动安装并重启应用**. Only ClipboardHistory restarts, briefly interrupting recording. macOS may still ask for confirmation.
+
+The legacy 1.2.1 app lacks a full resource seal and requires manual installation. Choose **下载安装包** (Download Package), then **在 Finder 中显示** (Show in Finder) after verification. Open the DMG before quitting ClipboardHistory, then drag the app into Applications. If only **手动下载…** (Manual Download) appears, download from the release page.
 
 ### Can I copy an item after the original moves?
 
