@@ -13,6 +13,8 @@
 3. 打开 DMG，把 `ClipboardHistory` 拖到“应用程序”。
 4. 第一次启动后，应用图标会出现在菜单栏。
 
+**从 1.2.1 或更早版本升级**：先退出旧版，再按上面的步骤安装，拖入时选择“替换”。从 1.3.0 起，可在“偏好设置 → 关于”中检查并安装后续更新。
+
 任何人都可以从 Releases 下载安装，无需开发者账号。DMG 未签名，App 仅使用本地临时签名（ad-hoc），未使用 Developer ID 签名或 Apple 公证。macOS 可能会阻止从互联网下载的 App。如果遇到这种情况，请先核对 Release 页面公布的 DMG SHA-256；确认这是你信任的官方构建后，可按[安装说明](docs/INSTALL-GUIDE.txt)在“隐私与安全性”中单独批准此 App，无需关闭 Gatekeeper。不要对来源不可信的文件这样操作。
 
 ## 开始记录
@@ -58,7 +60,7 @@
 
 点击“更新”开始下载，可查看进度或取消。应用核对安装包大小和 SHA-256 后，默认询问是否“安装并重启”。选择“稍后”可在退出前回到“关于”继续安装。若勾选“本次下载完成后自动安装并重启应用”，本次校验通过后会直接尝试安装。只重启 ClipboardHistory，记录会短暂中断。macOS 仍可能要求确认。
 
-旧版 1.2.1 缺少完整的应用资源签名，仅支持手动安装。点击“下载安装包”，校验通过后选择“在 Finder 中显示”，先打开 DMG 再退出应用并拖动安装。若只显示“手动下载…”，请从发布页下载。
+若只显示“手动下载…”，请从发布页下载 DMG，并按上面的安装步骤更新。
 
 ### 原文件移走后还能复制吗？
 
@@ -113,14 +115,14 @@ xcodebuild \
 DMG 打包由单独安装的 `dmgkit` 负责，详见 dmgkit 项目的 README。设置发布版本号、构建 Release 版 App，再打包：
 
 ```bash
-VERSION=1.2.1
+VERSION=1.3.0
 xcodebuild -project ClipboardHistory.xcodeproj \
   -scheme ClipboardHistory \
   -configuration Release \
-  -destination 'platform=macOS' \
+  -destination 'generic/platform=macOS' \
   -derivedDataPath build/ReleaseDerivedData \
   MARKETING_VERSION="$VERSION" \
-  CURRENT_PROJECT_VERSION=5 \
+  CURRENT_PROJECT_VERSION=6 \
   CODE_SIGNING_ALLOWED=NO \
   build
 APP="build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app"

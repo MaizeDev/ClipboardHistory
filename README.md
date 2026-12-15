@@ -13,6 +13,8 @@ A lightweight, open-source clipboard history app for macOS that keeps all data o
 3. Open the DMG and drag `ClipboardHistory` into Applications.
 4. Launch the app. Its icon will appear in the menu bar.
 
+**Upgrading from 1.2.1 or earlier?** Quit the old app first, follow the steps above and choose Replace when prompted. Starting with 1.3.0, you can check for and install future updates in Preferences → About.
+
 Anyone can download and install the app from Releases without a developer account. The DMG is unsigned. The app has only a local ad-hoc signature, with no Developer ID signature or Apple notarization. macOS may block an app downloaded from the Internet. If that happens, first verify the DMG SHA-256 shown on the Release page. If you trust the official build, the [installation guide](docs/INSTALL-GUIDE.txt) explains how to approve this app through Privacy & Security without disabling Gatekeeper. Do not do this for files from an untrusted source.
 
 ## Start recording
@@ -58,7 +60,7 @@ In About, choose **检查更新** (Check for Updates) to check the latest stable
 
 Choose **更新** (Update) to download the DMG. You can follow the progress or cancel. After checking the size and SHA-256, the app asks whether to install and restart. Choose **稍后** (Later) to resume from About before quitting. To skip that prompt for this download only, select **本次下载完成后自动安装并重启应用**. Only ClipboardHistory restarts, briefly interrupting recording. macOS may still ask for confirmation.
 
-The legacy 1.2.1 app lacks a full resource seal and requires manual installation. Choose **下载安装包** (Download Package), then **在 Finder 中显示** (Show in Finder) after verification. Open the DMG before quitting ClipboardHistory, then drag the app into Applications. If only **手动下载…** (Manual Download) appears, download from the release page.
+If only **手动下载…** (Manual Download) appears, download the DMG from the release page and follow the installation steps above.
 
 ### Can I copy an item after the original moves?
 
@@ -113,14 +115,14 @@ Run `./Tests/run_logic_tests.sh` from the project root for standalone logic chec
 DMG creation is handled by the separately installed `dmgkit`; see its README in the dmgkit project. Set the release version, build the Release app, then package it:
 
 ```bash
-VERSION=1.2.1
+VERSION=1.3.0
 xcodebuild -project ClipboardHistory.xcodeproj \
   -scheme ClipboardHistory \
   -configuration Release \
-  -destination 'platform=macOS' \
+  -destination 'generic/platform=macOS' \
   -derivedDataPath build/ReleaseDerivedData \
   MARKETING_VERSION="$VERSION" \
-  CURRENT_PROJECT_VERSION=5 \
+  CURRENT_PROJECT_VERSION=6 \
   CODE_SIGNING_ALLOWED=NO \
   build
 APP="build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app"
