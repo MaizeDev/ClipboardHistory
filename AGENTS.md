@@ -5,6 +5,12 @@
 - 任何人都可以从 GitHub Releases 下载并安装。DMG 不签名，App 仅使用本地临时签名（ad-hoc）。构建、发布和安装均不要求付费开发者账号、Developer ID 或 Apple 公证。
 - 保留安装包完整性校验和 macOS 安全检查。不要承诺所有设备都能免提示启动。
 
+## 文档管理
+
+- 日常开发过程统一记录到本地 `docs/TASK_LOG.md`，不再单独创建阶段计划、交接记录、修复批次等临时文档。
+- 版本更新记录统一放在 GitHub Releases，不再单独维护 `CHANGELOG.md`。
+- 发布指南 `docs/RELEASING.md` 和人工验收清单 `docs/MANUAL_TEST_CHECKLIST.md` 仅保存在本机，不提交到 Git，也不上传到 GitHub。公开文档中不得写入本机路径等私人信息。
+
 ## 任务记录与回复
 
 - 每次任务结束前，用中文在本地 `docs/TASK_LOG.md` 末尾追加一条记录。文件不存在时创建，保留历史记录。任务受阻或未完成时也要记录进度和原因。
