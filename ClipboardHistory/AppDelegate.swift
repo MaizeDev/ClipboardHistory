@@ -344,6 +344,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showClearFailure("无法清空历史，未删除数据库备份。请检查磁盘空间后重试。")
             return
         }
+        clipboardMonitor?.cancelPendingImage()
         historyPanel?.clearUndoHistory()
 
         guard includingBackups else {

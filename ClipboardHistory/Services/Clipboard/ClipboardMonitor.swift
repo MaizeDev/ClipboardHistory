@@ -7,7 +7,6 @@
 
 import AppKit
 import Foundation
-import ImageIO
 import OSLog
 import UniformTypeIdentifiers
 
@@ -87,6 +86,7 @@ final class ClipboardMonitor {
     private static let maximumRecordBytes = 20 * 1024 * 1024
 
     private var timer: Timer?
+    private var pendingImage: Task<Void, Never>?
     private var lastChangeCount: Int
     private var ignoredChangeCount: Int?
 
@@ -133,6 +133,7 @@ final class ClipboardMonitor {
 
     /// Only read the counter at a recording boundary, never the previous payload.
     func resetRecordingBaseline() {
+        cancelPendingImage()
         ignoredChangeCount = nil
         lastChangeCount = pasteboard.changeCount
         recentFrontmostBundleIDs = Self.bundleIDs(of: NSWorkspace.shared.frontmostApplication)
@@ -181,6 +182,7 @@ final class ClipboardMonitor {
     }
 
     func stop() {
+        cancelPendingImage()
         timer?.invalidate()
         timer = nil
 
@@ -217,6 +219,7 @@ final class ClipboardMonitor {
         }
 
         lastChangeCount = currentChangeCount
+        cancelPendingImage()
 
         // 暂停记录时不读取剪贴板内容。
         // lastChangeCount 已经更新，所以恢复记录后，
@@ -266,47 +269,80 @@ final class ClipboardMonitor {
         if declaredBundleID == nil, let tool, shouldIgnoreSourceApplication(tool) { return }
 
         let files = readFileURLs()
-        guard var content = readContent(files: files) else {
+        if files.count == 1, let url = files.first,
+           UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
+            processImage(changeCount: currentChangeCount, candidates: sourceCandidates, load: {
+                ClipboardImageFile.imageData(from: url)
+            }) { monitor, data in
+                let bytes = data ?? monitor.pasteboard.data(forType: .png)
+                if let bytes, !bytes.isEmpty {
+                    monitor.captureImage(bytes, files: files, changeCount: currentChangeCount, candidates: sourceCandidates,
+                                         declared: declaredBundleID, tool: tool, app: frontmostApplication)
+                } else if let payload = FileURLPayload.encode(files) {
+                    monitor.capture((.fileURL, payload), files: files, changeCount: currentChangeCount,
+                                    sourceID: declaredBundleID, app: frontmostApplication, declared: declaredBundleID != nil)
+                }
+            }
             return
         }
-
-        var sourceID = declaredBundleID
+        guard let content = readContent(files: files) else { return }
         if content.type == .image {
-            sourceID = ScreenshotSource.imageSource(
-                declared: declaredBundleID,
-                hint: tool,
-                panelActive: panelCaptureContext(),
-                fileCopy: !files.isEmpty,
-                ownID: Bundle.main.bundleIdentifier
-            )
-            if sourceID == nil, files.isEmpty, ScreenshotSource.isMarkedScreenshot(content.data) {
-                sourceID = ScreenshotSource.unidentified
-            }
-            if let sourceID, shouldIgnoreSourceApplication(sourceID) { return }
+            captureImage(content.data, files: files, changeCount: currentChangeCount, candidates: sourceCandidates,
+                         declared: declaredBundleID, tool: tool, app: frontmostApplication)
+        } else {
+            capture(content, files: files, changeCount: currentChangeCount, sourceID: declaredBundleID,
+                    app: frontmostApplication, declared: declaredBundleID != nil)
         }
+    }
 
-        // 大截图的 TIFF/PNG 可能超过上限。图片可以压缩后再保存，
-        // 没必要因为体积问题让用户这次复制凭空消失。
-        if content.type == .image,
-           content.data.count > Self.maximumRecordBytes {
-            let originalBytes = content.data.count
+    func cancelPendingImage() {
+        pendingImage?.cancel()
+        pendingImage = nil
+    }
 
-            guard let fittedData = Self.downscaledImageData(
-                content.data,
-                maximumBytes: Self.maximumRecordBytes
-            ) else {
-                monitorLogger.notice(
-                    "图片超过 \(Self.maximumRecordBytes / 1_048_576) MB 且无法压缩，未记录这次复制"
-                )
-                return
-            }
-
-            content = (.image, fittedData)
-            monitorLogger.notice(
-                "图片原始大小 \(originalBytes / 1_024 / 1_024) MB，已压缩到 \(fittedData.count / 1_024 / 1_024) MB 后记录"
-            )
+    private func processImage(changeCount: Int, candidates: Set<String>, load: @escaping @Sendable () -> Data?,
+                              completion: @escaping (ClipboardMonitor, Data?) -> Void) {
+        let work = Task.detached(priority: .utility) { load() }
+        pendingImage = Task { [weak self] in
+            let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+            guard let self, !Task.isCancelled, !isRecordingPaused(), pasteboard.changeCount == changeCount,
+                  !candidates.contains(where: shouldIgnoreSourceApplication), !containsProtectedPasteboardType else { return }
+            pendingImage = nil
+            completion(self, result)
         }
+    }
 
+    private func captureImage(_ data: Data, files: [URL], changeCount: Int, candidates: Set<String>,
+                              declared declaredBundleID: String?, tool: String?, app: NSRunningApplication?) {
+        var sourceID = ScreenshotSource.imageSource(
+            declared: declaredBundleID,
+            hint: tool,
+            panelActive: panelCaptureContext(),
+            fileCopy: !files.isEmpty,
+            ownID: Bundle.main.bundleIdentifier
+        )
+        if sourceID == nil, files.isEmpty, ScreenshotSource.isMarkedScreenshot(data) {
+            sourceID = ScreenshotSource.unidentified
+        }
+        if let sourceID, shouldIgnoreSourceApplication(sourceID) { return }
+        let limit = Self.maximumRecordBytes
+        if data.count > limit {
+            processImage(changeCount: changeCount, candidates: candidates, load: {
+                ClipboardImageFile.downscale(data, maximumBytes: limit)
+            }) { monitor, bytes in
+                guard let bytes else { return }
+                monitor.capture((.image, bytes), files: files, changeCount: changeCount, sourceID: sourceID,
+                                app: app, declared: declaredBundleID != nil)
+            }
+        } else {
+            capture((.image, data), files: files, changeCount: changeCount, sourceID: sourceID,
+                    app: app, declared: declaredBundleID != nil)
+        }
+    }
+
+    private func capture(_ content: (type: ClipboardContentType, data: Data), files: [URL],
+                         changeCount currentChangeCount: Int, sourceID: String?, app frontmostApplication: NSRunningApplication?,
+                         declared: Bool) {
         // 文字/富文本等其他内容超过上限时仍然跳过，避免把整份大文档写进数据库。
         guard content.data.count <= Self.maximumRecordBytes else {
             monitorLogger.notice(
@@ -325,7 +361,8 @@ final class ClipboardMonitor {
         case .fileURL, .unknown: []
         }
 
-        guard pasteboard.changeCount == currentChangeCount else { return }
+        guard pasteboard.changeCount == currentChangeCount, !isRecordingPaused(),
+              !shouldIgnoreSourceApplication(sourceID ?? frontmostApplication?.bundleIdentifier ?? "") else { return }
         let source = resolveSourceApplication(
             declaredBundleID: sourceID,
             frontmostApplication: frontmostApplication
@@ -342,7 +379,7 @@ final class ClipboardMonitor {
             ),
             formatsData: StoredFormats.encode(formats),
             capturedAt: Date(),
-            hasDeclaredSource: declaredBundleID != nil
+            hasDeclaredSource: declared
         )
 
         onCapture?(capture)
@@ -461,12 +498,6 @@ final class ClipboardMonitor {
          3. 只有富文本或纯文本时，按富文本、纯文本的顺序保存。
          */
 
-        if files.count == 1, let url = files.first,
-           UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
-            if let data = ClipboardImageFile.imageData(from: url) { return (.image, data) }
-            // A screenshot tool may write the image before the file reaches disk.
-            if let png = pasteboard.data(forType: .png), !png.isEmpty { return (.image, png) }
-        }
         if let data = FileURLPayload.encode(files) { return (.fileURL, data) }
 
         let rtfData = readRTF()
@@ -597,76 +628,4 @@ final class ClipboardMonitor {
         return nil
     }
 
-    /// 把超大图片缩小并重新编码，直到大小不超过上限。
-    /// 截图在 Retina 屏上很容易超过 20 MB（尤其是未压缩 TIFF），
-    /// 直接丢弃会让用户以为这次复制没有被记录。
-    private static func downscaledImageData(
-        _ data: Data,
-        maximumBytes: Int
-    ) -> Data? {
-        guard let source = CGImageSourceCreateWithData(
-            data as CFData,
-            nil
-        ) else {
-            return nil
-        }
-
-        // 从大到小尝试，尽量保留清晰度。
-        for maxPixelSize in [2560, 1920, 1280, 960] {
-            let thumbnailOptions: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
-                kCGImageSourceShouldCacheImmediately: true
-            ]
-
-            guard let image = CGImageSourceCreateThumbnailAtIndex(
-                source,
-                0,
-                thumbnailOptions as CFDictionary
-            ) else {
-                continue
-            }
-
-            let alphaInfo = image.alphaInfo
-            let hasAlpha = alphaInfo != .none
-                && alphaInfo != .noneSkipFirst
-                && alphaInfo != .noneSkipLast
-                && alphaInfo != .alphaOnly
-            let imageType = hasAlpha ? UTType.png : UTType.jpeg
-
-            let output = NSMutableData()
-            guard let destination = CGImageDestinationCreateWithData(
-                output,
-                imageType.identifier as CFString,
-                1,
-                nil
-            ) else {
-                continue
-            }
-
-            var properties: [CFString: Any] = [:]
-            if imageType == .jpeg {
-                properties[kCGImageDestinationLossyCompressionQuality] = 0.82
-            }
-
-            CGImageDestinationAddImage(
-                destination,
-                image,
-                properties as CFDictionary
-            )
-
-            guard CGImageDestinationFinalize(destination) else {
-                continue
-            }
-
-            let result = output as Data
-
-            if result.count <= maximumBytes {
-                return result
-            }
-        }
-
-        return nil
-    }
 }

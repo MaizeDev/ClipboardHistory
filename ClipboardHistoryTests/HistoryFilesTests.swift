@@ -43,7 +43,48 @@ final class HistoryFilesTests: XCTestCase {
         return url
     }
 
-    func testImageSurvivesRemovalAndUndo() throws {
+    func testOversizeTIFFUsesBoundedImageInsteadOfOriginalBytes() throws {
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 3200, pixelsHigh: 2400,
+            bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0))
+        let data = try XCTUnwrap(bitmap.representation(using: .tiff, properties: [.compressionMethod: NSBitmapImageRep.TIFFCompression.none.rawValue]))
+        let limit = 20 * 1024 * 1024
+        XCTAssertGreaterThan(data.count, limit)
+        let url = try folder().appendingPathComponent("test.tiff")
+        try data.write(to: url)
+        let result = try XCTUnwrap(ClipboardImageFile.imageData(from: url))
+        XCTAssertLessThanOrEqual(result.count, limit)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(NSBitmapImageRep(data: result)).pixelsWide, 2560)
+    }
+
+    func testPendingFileImageIsDroppedOnPauseAndNewCopy() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        var paused = false
+        let monitor = ClipboardMonitor(pasteboard: board, isRecordingPaused: { paused })
+        let image = try XCTUnwrap(NSImage(systemSymbolName: "photo", accessibilityDescription: nil))
+        let url = try XCTUnwrap(DragTempFileStore(directory: try folder()).makePNGFile(for: image))
+        var results: [ClipboardContentType] = []
+        monitor.onCapture = { results.append($0.contentType) }
+        board.clearContents()
+        XCTAssertTrue(board.writeObjects([url as NSURL]))
+        monitor.checkPasteboard()
+        paused = true
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(results.isEmpty)
+        paused = false
+        monitor.resetRecordingBaseline()
+        board.clearContents()
+        XCTAssertTrue(board.writeObjects([url as NSURL]))
+        monitor.checkPasteboard()
+        board.clearContents()
+        board.setString("new", forType: .string)
+        monitor.checkPasteboard()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(results, [.text])
+    }
+
+    func testImageSurvivesRemovalAndUndo() async throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         let monitor = ClipboardMonitor(pasteboard: board, shouldIgnoreSourceApplication: { _ in false })
@@ -54,6 +95,7 @@ final class HistoryFilesTests: XCTestCase {
         board.clearContents()
         XCTAssertTrue(board.writeObjects([url as NSURL]))
         monitor.checkPasteboard()
+        for _ in 0..<100 where result == nil { try await Task.sleep(for: .milliseconds(10)) }
         let capture = try XCTUnwrap(result)
         let item = HistoryItem(contentData: capture.contentData, contentType: capture.contentType, formatsData: capture.formatsData)
         let restored = HistoryItemSnapshot(item: item).makeItem()
