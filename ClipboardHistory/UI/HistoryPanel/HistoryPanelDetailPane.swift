@@ -256,7 +256,9 @@ struct HistoryPanelDetailPane: View {
 
                         Spacer(minLength: 0)
 
-                        if let item, status.isInvalid || status.uncertain.contains(index) && !copies.contains(index) {
+                        if item?.hasPreviousCopies == true, copies.contains(index) {
+                            Text("上次副本").font(.caption).foregroundStyle(.orange)
+                        } else if let item, status.isInvalid || status.uncertain.contains(index) && !copies.contains(index) {
                             Button(status.isInvalid ? "已失效" : "重新检查") {
                                 panel.inspectFile(item, explicit: true)
                             }.controlSize(.small).help("检查这条记录的文件状态")

@@ -1,9 +1,41 @@
 import AppKit
+import SwiftData
 import XCTest
 @testable import ClipboardHistory
 
 @MainActor
 final class HistoryFilesTests: XCTestCase {
+    func testRepeatedPathsKeepLastCompleteBatchUntilReplacement() throws {
+        let container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let manager = HistoryManager(modelContainer: container)
+        let root = try folder()
+        let urls = ["a", "b"].map { root.appendingPathComponent($0) }
+        let data = try XCTUnwrap(FileURLPayload.encode(urls))
+        let item = HistoryItem(contentData: data, contentType: .fileURL, isPinned: true, isFavorite: true)
+        for url in urls { try Data([1]).write(to: url) }
+        item.formatsData = StoredFormats.encode(HistoryFiles.snapshots(urls))
+        container.mainContext.insert(item)
+        try container.mainContext.save()
+        let old = item.timestamp
+        let date = old.addingTimeInterval(1)
+        manager.add(capture: ClipboardCapture(contentData: data, contentType: .fileURL, sourceAppName: "",
+            sourceBundleID: "", contentHash: item.contentHash, formatsData: nil, capturedAt: date))
+        XCTAssertTrue(item.isPinned && item.isFavorite)
+        XCTAssertTrue(try XCTUnwrap(manager.store.rows.first).hasPreviousCopies)
+        for url in urls { try Data([2]).write(to: url) }
+        let next = HistoryFiles.snapshots(urls)
+        manager.attachMetadata(next, id: item.id, capturedAt: old)
+        manager.attachMetadata(Array(next.prefix(1)), id: item.id, capturedAt: date)
+        for url in urls { try FileManager.default.removeItem(at: url) }
+        func recovered() throws -> [Data] {
+            try HistoryFiles.pasteURLs(for: item, directory: root).map { try Data(contentsOf: $0) }
+        }
+        XCTAssertEqual(try recovered(), [Data([1]), Data([1])])
+        manager.attachMetadata(next, id: item.id, capturedAt: date)
+        XCTAssertEqual(try recovered(), [Data([2]), Data([2])])
+        XCTAssertFalse(try XCTUnwrap(manager.store.rows.first).hasPreviousCopies)
+    }
+
     private func folder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)

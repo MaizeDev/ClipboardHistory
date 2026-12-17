@@ -135,6 +135,7 @@ struct HistoryPanelListRow: View {
             if !missing.isEmpty { return "原图已移走或删除 · 仍可复制" }
             return displayPath ?? "图片记录 · 选择以预览"
         case .fileURL:
+            if item.hasPreviousCopies { return "保留上次副本 · 可能与当前文件不同" }
             if !status.uncertain.isEmpty { return "暂时无法确认 · 稍后重试" }
             if status.isInvalid { return item.isProtected ? "文件已失效 · 受保护" : "文件已失效 · 无副本" }
             guard !missing.isEmpty else { return displayPath ?? "文件记录" }

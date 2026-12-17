@@ -4,6 +4,7 @@ import Foundation
 enum HistoryFiles {
     static let imagePath = "ClipboardHistory.image-path"
     nonisolated static let snapshot = "ClipboardHistory.file-snapshot."
+    static let previousBatch = "ClipboardHistory.previous-batch"
     nonisolated static let limit = 5 * 1024 * 1024
 
     static func pathFormat(_ url: URL) -> StoredFormat {

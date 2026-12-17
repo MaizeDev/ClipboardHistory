@@ -17,6 +17,13 @@ struct StoredFormat: Codable, Equatable, Sendable {
 
 /// 把多种格式打包成一份数据存进数据库，以及再还原出来。
 enum StoredFormats {
+    // 文件列表只需索引，不解码每份副本的 Data。
+    private struct Header: Decodable { let type: String }
+
+    static func types(_ data: Data?) -> [String] {
+        guard let data else { return [] }
+        return (try? PropertyListDecoder().decode([Header].self, from: data).map(\.type)) ?? []
+    }
 
     static func encode(_ formats: [StoredFormat]) -> Data? {
         guard !formats.isEmpty else {

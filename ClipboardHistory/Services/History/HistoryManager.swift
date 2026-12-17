@@ -74,7 +74,16 @@ final class HistoryManager {
 
                 // 再次复制同样的内容时，用这次的附加格式覆盖旧快照。
                 // 否则从另一个应用复制相同文字时，粘贴出来还是上一次的格式。
-                if existingItem.formatsData != capture.formatsData {
+                if existingItem.type == .fileURL {
+                    let types = StoredFormats.types(existingItem.formatsData)
+                    if !types.isEmpty, !types.contains(HistoryFiles.previousBatch) {
+                        let old = existingItem.formats
+                        guard !old.isEmpty, let marked = StoredFormats.encode(old + [
+                            StoredFormat(type: HistoryFiles.previousBatch, data: Data())
+                        ]) else { throw CocoaError(.fileWriteUnknown) }
+                        existingItem.formatsData = marked
+                    }
+                } else if existingItem.formatsData != capture.formatsData {
                     existingItem.formatsData = capture.formatsData
                 }
 
@@ -114,8 +123,14 @@ final class HistoryManager {
     /// A delayed match must never resurrect a deleted item or change a newer copy.
     func attachMetadata(_ formats: [StoredFormat], id: UUID, capturedAt: Date, source: (name: String, id: String)? = nil) {
         guard let item = store.item(id: id), item.type == .image || item.type == .fileURL,
-              item.timestamp == capturedAt, item.formatsData == nil else { return }
-        item.formatsData = StoredFormats.encode(formats)
+              item.timestamp == capturedAt, let encoded = StoredFormats.encode(formats) else { return }
+        if let previous = item.formatsData {
+            // 超限、部分读取失败或任务中断时，整组保留上次成功保存的版本。
+            let types = StoredFormats.types(previous)
+            guard item.type == .fileURL, types.contains(HistoryFiles.previousBatch),
+                  Set(types).subtracting([HistoryFiles.previousBatch]).isSubset(of: formats.map(\.type)) else { return }
+        }
+        item.formatsData = encoded
         if let source {
             item.sourceAppName = source.name
             item.sourceBundleID = source.id

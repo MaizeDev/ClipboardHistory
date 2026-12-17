@@ -32,6 +32,7 @@ struct HistoryRow: Identifiable, Equatable, Sendable {
     let fileURLs: [URL]
     let imageURL: URL?
     let copiedFileIndices: Set<Int>
+    let hasPreviousCopies: Bool
     let canBeInvalid: Bool
     var isProtected: Bool { isPinned || isFavorite }
     nonisolated var originalURLs: [URL] { imageURL.map { [$0] } ?? fileURLs }
@@ -47,13 +48,15 @@ struct HistoryRow: Identifiable, Equatable, Sendable {
         isFavorite = item.isFavorite
         favoritedAt = item.favoritedAt
         contentHash = item.contentHash
-        let metadata = item.type == .image || item.type == .fileURL ? item.formats : []
+        let metadata = item.type == .image ? item.formats : []
         imageURL = metadata.first(where: { $0.type == HistoryFiles.imagePath })
             .flatMap { String(data: $0.data, encoding: .utf8) }
             .flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : nil }
-        copiedFileIndices = Set(metadata.compactMap { entry -> Int? in
-            guard entry.type.hasPrefix(HistoryFiles.snapshot) else { return nil }
-            return Int(entry.type.dropFirst(HistoryFiles.snapshot.count))
+        let types = item.type == .fileURL ? StoredFormats.types(item.formatsData) : []
+        hasPreviousCopies = types.contains(HistoryFiles.previousBatch)
+        copiedFileIndices = Set(types.compactMap { type -> Int? in
+            guard type.hasPrefix(HistoryFiles.snapshot) else { return nil }
+            return Int(type.dropFirst(HistoryFiles.snapshot.count))
         })
         if item.type != .fileURL, let formatsData = item.formatsData {
             // 附加格式会改变富文本预览；摘要用于在轻量行模型中识别其变化。
