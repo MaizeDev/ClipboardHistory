@@ -26,7 +26,10 @@ private let storeLogger = Logger(
 final class HistoryStore {
 
     /// 全部历史记录，按时间从新到旧。
-    private(set) var rows: [HistoryRow] = []
+    private(set) var rows: [HistoryRow] = [] {
+        didSet { revision &+= 1 }
+    }
+    private(set) var revision = 0
 
     @ObservationIgnored
     private let modelContext: ModelContext

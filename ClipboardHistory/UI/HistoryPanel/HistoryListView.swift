@@ -23,16 +23,11 @@ struct HistoryListView: View {
     private var followsTopItem = true
 
     /// 已经完成、并且和当前搜索框内容对应的匹配结果。
-    /// 搜索在后台分片进行，结果没回来之前先展示原列表，避免界面卡住或闪空。
     @State
-    private var completedSearch: CompletedSearch?
+    private var completedSearch: SearchInput?
 
     @State
     private var searchMatchIDs: Set<UUID>?
-
-    /// 列表数据变化时加一，让搜索重新计算匹配结果。
-    @State
-    private var searchRevision = 0
 
     /// 搜索输入：搜索词、分区和列表版本。
     /// 任何一项变化都会取消上一次搜索，重新开始。
@@ -42,14 +37,6 @@ struct HistoryListView: View {
         let typeFilter: HistoryPanelTypeFilter
         let selectedAppBundleID: String?
         let revision: Int
-    }
-
-    /// 已经完成的搜索。
-    private struct CompletedSearch: Equatable {
-        let query: String
-        let section: HistoryPanelSection
-        let typeFilter: HistoryPanelTypeFilter
-        let selectedAppBundleID: String?
     }
 
     let searchText: String
@@ -106,12 +93,17 @@ struct HistoryListView: View {
 
     var body: some View {
         // 每次刷新只过滤、排序一次，后面所有用到的地方共用这份结果。
-        let scoped = scopedItems
+        let input = SearchInput(query: normalizedSearchQuery, section: section, typeFilter: typeFilter,
+                                selectedAppBundleID: selectedAppBundleID, revision: store.revision)
+        let pending = !input.query.isEmpty && completedSearch != input
+        let scoped = pending ? [] : scopedItems
         let visibleItems = visibleItems(from: scoped)
         let visibleIDs = visibleItems.map(\.id)
 
         Group {
-            if visibleItems.isEmpty {
+            if pending {
+                ProgressView("正在搜索…").controlSize(.small)
+            } else if visibleItems.isEmpty {
                 if !normalizedSearchQuery.isEmpty {
                     noSearchResultsState
                 } else if scoped.isEmpty {
@@ -165,20 +157,12 @@ struct HistoryListView: View {
                 return
             }
 
+            guard !pending || commandRequest.command == .dismiss else { return }
             handle(commandRequest.command, items: visibleItems)
         }
-        .onChange(of: store.rows) {
-            searchRevision &+= 1
-        }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: selectedAppBundleID)
-        .task(id: SearchInput(
-            query: normalizedSearchQuery,
-            section: section,
-            typeFilter: typeFilter,
-            selectedAppBundleID: selectedAppBundleID,
-            revision: searchRevision
-        )) {
-            await updateSearchMatches()
+        .task(id: input) {
+            await updateSearchMatches(input)
         }
     }
 
@@ -268,15 +252,6 @@ struct HistoryListView: View {
     // MARK: - Items
 
     private var scopedItems: [HistoryRow] {
-        scopedItems(for: section)
-    }
-
-    private func scopedItems(
-        for section: HistoryPanelSection,
-        typeFilter: HistoryPanelTypeFilter? = nil
-    ) -> [HistoryRow] {
-        let typeFilter = typeFilter ?? self.typeFilter
-
         let candidates: [HistoryRow]
         switch section {
         case .history:
@@ -295,32 +270,15 @@ struct HistoryListView: View {
         searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var currentSearchKey: CompletedSearch? {
-        let query = normalizedSearchQuery
-
-        guard !query.isEmpty else {
-            return nil
-        }
-
-        return CompletedSearch(
-            query: query,
-            section: section,
-            typeFilter: typeFilter,
-            selectedAppBundleID: selectedAppBundleID
-        )
-    }
-
     private func visibleItems(from scoped: [HistoryRow]) -> [HistoryRow] {
         let matched: [HistoryRow]
 
         if normalizedSearchQuery.isEmpty {
             matched = scoped
-        } else if completedSearch == currentSearchKey, let searchMatchIDs {
+        } else if let searchMatchIDs {
             matched = scoped.filter { searchMatchIDs.contains($0.id) }
         } else {
-            // 搜索还没算完（或者刚切换了输入），先展示原列表，
-            // 结果回来后再收窄，避免每次按键都把列表清空。
-            matched = scoped
+            return []
         }
 
         if section == .favorites {
@@ -348,11 +306,8 @@ struct HistoryListView: View {
     /// 防抖后在主线程分片计算搜索结果。
     /// 每条记录都可能要读取外部存储中的完整内容，一次算完会卡住界面；
     /// 这里每处理一小批就让出一次主线程，并在任务取消时立即退出。
-    private func updateSearchMatches() async {
-        let query = normalizedSearchQuery
-        let targetSection = section
-        let targetTypeFilter = typeFilter
-        let targetAppBundleID = selectedAppBundleID
+    private func updateSearchMatches(_ input: SearchInput) async {
+        let query = input.query
 
         guard !query.isEmpty else {
             searchMatchIDs = nil
@@ -365,7 +320,7 @@ struct HistoryListView: View {
             return
         }
 
-        let rows = scopedItems(for: targetSection, typeFilter: targetTypeFilter)
+        let rows = scopedItems
         var matched: Set<UUID> = []
         matched.reserveCapacity(rows.count / 4)
 
@@ -387,17 +342,12 @@ struct HistoryListView: View {
             }
         }
 
-        guard !Task.isCancelled else {
+        guard !Task.isCancelled, store.revision == input.revision else {
             return
         }
 
         searchMatchIDs = matched
-        completedSearch = CompletedSearch(
-            query: query,
-            section: targetSection,
-            typeFilter: targetTypeFilter,
-            selectedAppBundleID: targetAppBundleID
-        )
+        completedSearch = input
     }
 
     // MARK: - Selection

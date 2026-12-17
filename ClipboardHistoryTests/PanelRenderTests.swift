@@ -6,6 +6,49 @@ import XCTest
 
 @MainActor
 final class PanelRenderTests: XCTestCase {
+    func testPendingSearchNeverChoosesUnfilteredRows() async throws {
+        let container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let store = HistoryStore(modelContext: container.mainContext)
+        let state = HistoryPanelViewState()
+        var chosen: [UUID] = []
+        func add(_ text: String) throws -> UUID {
+            let item = HistoryItem(contentData: Data(text.utf8), contentType: .text)
+            container.mainContext.insert(item)
+            try container.mainContext.save()
+            store.upsert(item)
+            return item.id
+        }
+        let expected = try add("needle")
+        _ = try add("unrelated")
+        let view = HistoryPanelContentView(
+            viewState: state, preferences: AppPreferences(), onDelete: { _ in XCTFail() }, onUndoDelete: {},
+            onTogglePin: { _ in }, onToggleFavorite: { _ in }, onChoose: { row, _ in chosen.append(row.id); return true },
+            onClose: {}, onBeginDrag: { _, _, _ in false }
+        ).environment(store)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 620),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: view)
+        defer { window.contentView = nil }
+        window.contentView?.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(60))
+        state.searchText = "needle"
+        try await Task.sleep(for: .milliseconds(40))
+        state.send(.chooseSelection)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(chosen.isEmpty)
+        XCTAssertEqual(state.selectedItemID, expected)
+        state.send(.chooseSelection)
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(chosen, [expected])
+        state.searchText = "absent"
+        _ = try add("another")
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertNil(state.selectedItemID)
+        state.searchText = ""
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(state.selectedItemID, store.rows.first?.id)
+    }
+
     func testPreviewHidesSystemScrollerAndResetsOnChange() async throws {
         let preview = RichTextPreviewView(attributedString: NSAttributedString(
             string: String(repeating: "预览中保留当前阅读位置\n", count: 300)
