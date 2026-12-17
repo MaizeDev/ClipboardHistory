@@ -32,6 +32,17 @@ final class ImageThumbnailService {
         cache.totalCostLimit = 64 * 1024 * 1024
     }
 
+    func remove(_ key: String) {
+        inFlightTasks.removeValue(forKey: key)?.cancel()
+        cache.removeObject(forKey: key as NSString)
+    }
+
+    func removeAll() {
+        for task in inFlightTasks.values { task.cancel() }
+        inFlightTasks.removeAll()
+        cache.removeAllObjects()
+    }
+
     /// 只查缓存，不生成。用于在 `body` 里同步取已经生成好的缩略图，避免闪烁。
     func cachedThumbnail(forKey key: String) -> NSImage? {
         cache.object(forKey: key as NSString)
@@ -59,7 +70,7 @@ final class ImageThumbnailService {
                 )
             }.value
 
-            guard let cgImage = box?.value else {
+            guard !Task.isCancelled, let cgImage = box?.value else {
                 return nil
             }
 
@@ -80,7 +91,7 @@ final class ImageThumbnailService {
         inFlightTasks[key] = task
 
         let image = await task.value
-        inFlightTasks[key] = nil
+        if inFlightTasks[key] == task { inFlightTasks[key] = nil }
 
         return image
     }

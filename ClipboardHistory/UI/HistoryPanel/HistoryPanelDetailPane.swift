@@ -116,7 +116,8 @@ struct HistoryPanelDetailPane: View {
                 formats: record.formats
             )
 
-            guard !Task.isCancelled, let preview else {
+            guard !Task.isCancelled, let preview,
+                  store.rows.contains(where: { $0.id == item.id && $0.previewKey == item.previewKey }) else {
                 return
             }
 
@@ -281,7 +282,8 @@ struct HistoryPanelDetailPane: View {
             .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
         }
         .modifier(PanelScrollIndicator())
-        .task(id: fileURLs) {
+        .task(id: item?.timestamp) {
+            fileThumbnails.removeAll()
             await loadFileThumbnails(for: fileURLs)
         }
     }
@@ -304,7 +306,9 @@ struct HistoryPanelDetailPane: View {
 
     private func loadFileThumbnails(for fileURLs: [URL]) async {
         for url in fileURLs.prefix(12) where fileThumbnails[url.path] == nil {
+            guard !Task.isCancelled, let item, store.rows.contains(item) else { return }
             if let thumbnail = await FileThumbnailService.shared.thumbnail(for: url) {
+                guard !Task.isCancelled, store.rows.contains(item) else { return }
                 fileThumbnails[url.path] = thumbnail
             }
         }

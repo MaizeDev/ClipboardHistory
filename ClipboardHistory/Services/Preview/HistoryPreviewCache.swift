@@ -31,6 +31,21 @@ final class HistoryPreviewCache {
 
         iconCache.countLimit = 100
         richTextCache.countLimit = 120
+        richTextCache.totalCostLimit = 32 * 1024 * 1024
+    }
+
+    func remove(_ row: HistoryRow) {
+        previewCache.removeObject(forKey: row.contentHash as NSString)
+        fullTextCache.removeObject(forKey: row.contentHash as NSString)
+        richTextCache.removeObject(forKey: row.previewKey as NSString)
+        for url in row.originalURLs { iconCache.removeObject(forKey: "file:\(url.path)" as NSString) }
+    }
+
+    func removeAll() {
+        previewCache.removeAllObjects()
+        fullTextCache.removeAllObjects()
+        richTextCache.removeAllObjects()
+        iconCache.removeAllObjects()
     }
 
     // MARK: - Text

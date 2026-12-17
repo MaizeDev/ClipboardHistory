@@ -72,6 +72,9 @@ final class HistoryStore {
     func upsert(_ item: HistoryItem) {
         let row = HistoryRow(item: item)
 
+        if let old = rows.first(where: { $0.id == row.id }), old.previewKey != row.previewKey {
+            HistoryPreviewCache.shared.remove(old)
+        }
         rows.removeAll { $0.id == row.id }
 
         let index = rows.firstIndex { $0.timestamp < row.timestamp }
@@ -86,11 +89,21 @@ final class HistoryStore {
             return
         }
 
+        var removedFiles = false
+        for row in rows where ids.contains(row.id) {
+            HistoryPreviewCache.shared.remove(row)
+            if row.type == .image { ImageThumbnailService.shared.remove(row.contentHash) }
+            if row.type == .fileURL { removedFiles = true }
+        }
+        if removedFiles { FileThumbnailService.shared.removeAll() }
         rows.removeAll { ids.contains($0.id) }
         onChange?(ids)
     }
 
     func removeAll() {
+        HistoryPreviewCache.shared.removeAll()
+        ImageThumbnailService.shared.removeAll()
+        FileThumbnailService.shared.removeAll()
         let ids = Set(rows.map(\.id))
         rows = []
         onChange?(ids)

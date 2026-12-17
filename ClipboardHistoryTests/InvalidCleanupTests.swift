@@ -5,6 +5,27 @@ import XCTest
 @MainActor
 final class InvalidCleanupTests: XCTestCase {
     private var container: ModelContainer!
+    func testDeletionAndClearInvalidateCachedTextForRetainedRows() throws {
+        container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        for value in ["first", "second"] {
+            container.mainContext.insert(HistoryItem(contentData: Data(value.utf8), contentType: .text))
+        }
+        try container.mainContext.save()
+        let manager = HistoryManager(modelContainer: container)
+        let store = manager.store
+        let rows = store.rows
+        for row in rows {
+            XCTAssertNotNil(store.previewText(for: row))
+            XCTAssertNotNil(store.fullText(for: row))
+        }
+        XCTAssertNotNil(manager.delete(id: rows[0].id))
+        XCTAssertNil(store.previewText(for: rows[0]))
+        XCTAssertNil(store.fullText(for: rows[0]))
+        XCTAssertTrue(manager.deleteAll())
+        XCTAssertNil(store.previewText(for: rows[1]))
+        XCTAssertNil(store.fullText(for: rows[1]))
+    }
+
     func testStartupTrimsPinsInBothStoreAndList() throws {
         container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         for i in 0..<4 {
