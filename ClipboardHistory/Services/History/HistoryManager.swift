@@ -201,15 +201,12 @@ final class HistoryManager {
     /// 成功时返回删除前的完整副本，调用方可以用它来“撤销删除”；失败时返回 nil。
     @discardableResult
     func delete(id: UUID) -> HistoryItemSnapshot? {
-        guard let item = store.item(id: id) else {
-            // 数据库里已经没有这条记录了，只需要让界面同步。
-            store.remove(ids: [id])
-            return nil
-        }
-
-        let snapshot = HistoryItemSnapshot(item: item)
-
         do {
+            guard let item = try store.fetchItem(id: id) else {
+                store.remove(ids: [id])
+                return nil
+            }
+            let snapshot = HistoryItemSnapshot(item: item)
             modelContext.delete(item)
             try modelContext.save()
             store.remove(ids: [id])
@@ -494,6 +491,7 @@ final class HistoryManager {
 
             if !changedIDs.isEmpty {
                 try modelContext.save()
+                store.refresh(ids: changedIDs)
             }
         } catch {
             historyLogger.error(

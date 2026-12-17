@@ -452,8 +452,12 @@ final class HistoryPanel: NSPanel {
             viewState: viewState,
             preferences: preferences,
             onDelete: { [weak self] item in
-                guard let self,
-                      let snapshot = self.onDelete(item) else {
+                guard let self else { return }
+                guard let snapshot = self.onDelete(item) else {
+                    if store.rows.contains(where: { $0.id == item.id }) {
+                        viewState.selectedItemID = item.id
+                        showNotice("删除失败，记录已保留。请稍后重试。")
+                    }
                     return
                 }
 

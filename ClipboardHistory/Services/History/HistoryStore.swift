@@ -104,10 +104,14 @@ final class HistoryStore {
                 continue
             }
 
-            if let item = item(id: id) {
-                rows[index] = HistoryRow(item: item)
-            } else {
-                rows.remove(at: index)
+            do {
+                if let item = try fetchItem(id: id) {
+                    rows[index] = HistoryRow(item: item)
+                } else {
+                    remove(ids: [id])
+                }
+            } catch {
+                storeLogger.error("刷新历史记录失败，保留原列表")
             }
         }
     }
@@ -116,6 +120,10 @@ final class HistoryStore {
 
     /// 按 id 取回原始记录。只在需要读取内容或执行操作时使用，不要长期持有。
     func item(id: UUID) -> HistoryItem? {
+        try? fetchItem(id: id)
+    }
+
+    func fetchItem(id: UUID) throws -> HistoryItem? {
         let targetID = id
 
         var descriptor = FetchDescriptor<HistoryItem>(
@@ -126,7 +134,7 @@ final class HistoryStore {
 
         descriptor.fetchLimit = 1
 
-        return try? modelContext.fetch(descriptor).first
+        return try modelContext.fetch(descriptor).first
     }
 
     /// 卡片上显示的文字预览。只有文字和富文本有预览。

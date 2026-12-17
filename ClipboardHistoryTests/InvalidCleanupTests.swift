@@ -5,6 +5,19 @@ import XCTest
 @MainActor
 final class InvalidCleanupTests: XCTestCase {
     private var container: ModelContainer!
+    func testStartupTrimsPinsInBothStoreAndList() throws {
+        container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        for i in 0..<4 {
+            container.mainContext.insert(HistoryItem(contentData: Data([UInt8(i)]), contentType: .text,
+                isPinned: true, pinnedAt: Date(timeIntervalSince1970: Double(i))))
+        }
+        try container.mainContext.save()
+        let manager = HistoryManager(modelContainer: container)
+        let rows = manager.store.rows
+        XCTAssertEqual(rows.filter(\.isPinned).count, 3)
+        for row in rows { XCTAssertEqual(try manager.store.fetchItem(id: row.id)?.isPinned, row.isPinned) }
+    }
+
     private func makeCleanup(count: Int, defaults: UserDefaults? = nil) throws -> InvalidCleanup {
         container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         for _ in 0..<count {
