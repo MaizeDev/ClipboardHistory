@@ -61,7 +61,7 @@ final class HistoryStore {
             return true
         } catch {
             storeLogger.error(
-                "读取剪贴板历史失败：\(error.localizedDescription, privacy: .public)"
+                "读取剪贴板历史失败：\(error.localizedDescription, privacy: .private)"
             )
             rows = []
             return false

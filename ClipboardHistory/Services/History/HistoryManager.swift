@@ -113,7 +113,7 @@ final class HistoryManager {
             return .inserted(item)
         } catch {
             historyLogger.error(
-                "添加剪贴板记录失败：\(error.localizedDescription, privacy: .public)"
+                "添加剪贴板记录失败：\(error.localizedDescription, privacy: .private)"
             )
             modelContext.rollback()
             return .failed
@@ -214,7 +214,7 @@ final class HistoryManager {
             return snapshot
         } catch {
             historyLogger.error(
-                "删除剪贴板记录失败：\(error.localizedDescription, privacy: .public)"
+                "删除剪贴板记录失败：\(error.localizedDescription, privacy: .private)"
             )
             modelContext.rollback()
             return nil
@@ -238,7 +238,7 @@ final class HistoryManager {
             return true
         } catch {
             historyLogger.error(
-                "清空剪贴板历史失败：\(error.localizedDescription, privacy: .public)"
+                "清空剪贴板历史失败：\(error.localizedDescription, privacy: .private)"
             )
             modelContext.rollback()
             return false
@@ -296,7 +296,7 @@ final class HistoryManager {
             return true
         } catch {
             historyLogger.error(
-                "恢复剪贴板记录失败：\(error.localizedDescription, privacy: .public)"
+                "恢复剪贴板记录失败：\(error.localizedDescription, privacy: .private)"
             )
             modelContext.rollback()
             return false
@@ -329,7 +329,7 @@ final class HistoryManager {
             store.refresh(ids: changedIDs)
         } catch {
             historyLogger.error(
-                "修改固定状态失败：\(error.localizedDescription, privacy: .public)"
+                "修改固定状态失败：\(error.localizedDescription, privacy: .private)"
             )
             modelContext.rollback()
         }
@@ -361,7 +361,7 @@ final class HistoryManager {
             store.refresh(ids: [id])
         } catch {
             historyLogger.error(
-                "修改收藏状态失败：\(error.localizedDescription, privacy: .public)"
+                "修改收藏状态失败：\(error.localizedDescription, privacy: .private)"
             )
             modelContext.rollback()
         }
@@ -427,7 +427,7 @@ final class HistoryManager {
             store.remove(ids: deletedIDs)
         } catch {
             historyLogger.error(
-                "删除过期记录失败：\(error.localizedDescription, privacy: .public)"
+                "删除过期记录失败：\(error.localizedDescription, privacy: .private)"
             )
             modelContext.rollback()
         }
@@ -477,7 +477,7 @@ final class HistoryManager {
             store.remove(ids: deletedIDs)
         } catch {
             historyLogger.error(
-                "自动清理历史失败：\(error.localizedDescription, privacy: .public)"
+                "自动清理历史失败：\(error.localizedDescription, privacy: .private)"
             )
             modelContext.rollback()
         }
@@ -495,7 +495,7 @@ final class HistoryManager {
             }
         } catch {
             historyLogger.error(
-                "整理固定记录失败：\(error.localizedDescription, privacy: .public)"
+                "整理固定记录失败：\(error.localizedDescription, privacy: .private)"
             )
             modelContext.rollback()
         }

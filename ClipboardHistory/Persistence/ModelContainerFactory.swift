@@ -48,7 +48,12 @@ enum ModelContainerFactory {
         let storeURL = configuration.url
 
         RecordingAccess.bootstrap(defaults: .standard, storeExists: StoreBackup.storeExists(at: storeURL))
-        backupBeforeSchemaChangeIfNeeded(storeURL: storeURL)
+        do {
+            try StoreBackup.checkForInterruptedMove(in: StoreBackup.backupsDirectory)
+            try backupBeforeSchemaChangeIfNeeded(storeURL: storeURL)
+        } catch {
+            return temporaryStore(schema: schema, errorDescription: "数据库备份未完成，请保留原文件并重启重试。")
+        }
 
         do {
             let container = try ModelContainer(
@@ -64,7 +69,7 @@ enum ModelContainerFactory {
             return Outcome(container: container, issue: nil)
         } catch {
             factoryLogger.error(
-                "无法打开历史数据库：\(error.localizedDescription, privacy: .public)"
+                "无法打开历史数据库：\(error.localizedDescription, privacy: .private)"
             )
 
             return recover(
@@ -77,7 +82,7 @@ enum ModelContainerFactory {
 
     // MARK: - Backup
 
-    private static func backupBeforeSchemaChangeIfNeeded(storeURL: URL) {
+    private static func backupBeforeSchemaChangeIfNeeded(storeURL: URL) throws {
         // 没有记录过版本号的旧安装，数据库结构就是第 1 版。
         let previousVersion = UserDefaults.standard.object(
             forKey: schemaVersionKey
@@ -88,17 +93,10 @@ enum ModelContainerFactory {
             return
         }
 
-        do {
-            try StoreBackup.backup(
-                storeURL: storeURL,
-                label: "schema-v\(previousVersion)-to-v\(currentSchemaVersion)"
-            )
-        } catch {
-            // 备份失败不阻止启动，只记录下来。
-            factoryLogger.error(
-                "升级数据库前备份失败：\(error.localizedDescription, privacy: .public)"
-            )
-        }
+        try StoreBackup.backup(
+            storeURL: storeURL,
+            label: "schema-v\(previousVersion)-to-v\(currentSchemaVersion)"
+        )
     }
 
     // MARK: - Recovery
@@ -110,7 +108,7 @@ enum ModelContainerFactory {
     ) -> Outcome {
         let errorDescription = originalError.localizedDescription
 
-        var backupURL: URL?
+        let backupURL: URL
 
         do {
             backupURL = try StoreBackup.moveAside(
@@ -119,8 +117,9 @@ enum ModelContainerFactory {
             )
         } catch {
             factoryLogger.error(
-                "移走打不开的数据库失败：\(error.localizedDescription, privacy: .public)"
+                "移走打不开的数据库失败：\(error.localizedDescription, privacy: .private)"
             )
+            return temporaryStore(schema: schema, errorDescription: "无法安全移走旧数据库。请保留原文件并重启重试。")
         }
 
         do {
@@ -148,10 +147,14 @@ enum ModelContainerFactory {
             )
         } catch {
             factoryLogger.error(
-                "无法新建历史数据库：\(error.localizedDescription, privacy: .public)"
+                "无法新建历史数据库：\(error.localizedDescription, privacy: .private)"
             )
         }
 
+        return temporaryStore(schema: schema, errorDescription: errorDescription)
+    }
+
+    private static func temporaryStore(schema: Schema, errorDescription: String) -> Outcome {
         do {
             let container = try ModelContainer(
                 for: schema,

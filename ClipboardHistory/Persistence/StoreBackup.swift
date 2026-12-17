@@ -49,6 +49,7 @@ enum StoreBackup {
     @discardableResult
     static func deleteAllBackups() throws -> Int {
         let fileManager = FileManager.default
+        try checkForInterruptedMove(in: backupsDirectory)
 
         guard fileManager.fileExists(atPath: backupsDirectory.path) else {
             return 0
@@ -68,25 +69,22 @@ enum StoreBackup {
 
     /// 复制一份数据库的完整备份（数据库文件、-wal、-shm，以及外部存储的大文件目录）。
     @discardableResult
-    static func backup(
-        storeURL: URL,
-        label: String
-    ) throws -> URL {
-        let destination = try makeBackupDirectory(label: label)
-
-        for item in relatedItems(of: storeURL) {
-            try FileManager.default.copyItem(
-                at: item,
-                to: destination.appendingPathComponent(item.lastPathComponent)
-            )
+    static func backup(storeURL: URL, label: String, root: URL = backupsDirectory) throws -> URL {
+        let fm = FileManager.default
+        let files = try relatedItems(of: storeURL)
+        let staging = root.appendingPathComponent(".pending-" + UUID().uuidString)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: staging) }
+        for file in files {
+            try fm.copyItem(at: file, to: staging.appendingPathComponent(file.lastPathComponent))
         }
-
-        pruneOldBackups()
-
-        backupLogger.info(
-            "已备份数据库到：\(destination.path, privacy: .public)"
-        )
-
+        guard try relatedItems(of: storeURL) == files, files.allSatisfy({ file in
+            fm.contentsEqual(atPath: file.path, andPath: staging.appendingPathComponent(file.lastPathComponent).path)
+        }) else { throw CocoaError(.fileReadCorruptFile) }
+        let destination = backupURL(label: label, root: root)
+        try fm.moveItem(at: staging, to: destination)
+        pruneOldBackups(in: root, keeping: destination)
+        backupLogger.info("历史数据库备份已核对完成")
         return destination
     }
 
@@ -94,24 +92,43 @@ enum StoreBackup {
     @discardableResult
     static func moveAside(
         storeURL: URL,
-        label: String
+        label: String,
+        root: URL = backupsDirectory,
+        move: (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) }
     ) throws -> URL {
-        let destination = try makeBackupDirectory(label: label)
-
-        for item in relatedItems(of: storeURL) {
-            try FileManager.default.moveItem(
-                at: item,
-                to: destination.appendingPathComponent(item.lastPathComponent)
-            )
+        let fm = FileManager.default
+        let files = try relatedItems(of: storeURL)
+        let staging = root.appendingPathComponent(".moving-" + UUID().uuidString)
+        let destination = backupURL(label: label, root: root)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        var moved: [URL] = []
+        do {
+            for file in files {
+                try move(file, staging.appendingPathComponent(file.lastPathComponent))
+                moved.append(file)
+            }
+            guard try relatedItems(of: staging.appendingPathComponent(storeURL.lastPathComponent)).map(\.lastPathComponent)
+                    == files.map(\.lastPathComponent) else { throw CocoaError(.fileReadCorruptFile) }
+            try fm.moveItem(at: staging, to: destination)
+        } catch {
+            for file in moved.reversed() {
+                try? fm.moveItem(at: staging.appendingPathComponent(file.lastPathComponent), to: file)
+            }
+            // 回滚不完整时保留现场，后续启动不得把它当作一次新安装。
+            if try fm.contentsOfDirectory(atPath: staging.path).isEmpty { try fm.removeItem(at: staging) }
+            throw error
         }
-
-        pruneOldBackups()
-
-        backupLogger.info(
-            "已把打不开的数据库移到：\(destination.path, privacy: .public)"
-        )
-
+        pruneOldBackups(in: root, keeping: destination)
+        backupLogger.info("历史数据库已移入备份目录")
         return destination
+    }
+
+    static func checkForInterruptedMove(in root: URL) throws {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: root.path) else { return }
+        if try fm.contentsOfDirectory(atPath: root.path).contains(where: { $0.hasPrefix(".moving-") }) {
+            throw CocoaError(.fileWriteFileExists)
+        }
     }
 
     // MARK: - Private
@@ -119,68 +136,53 @@ enum StoreBackup {
     /// 和数据库相关的所有文件：
     /// `default.store`、`default.store-wal`、`default.store-shm`，
     /// 以及外部存储目录 `.default_SUPPORT`（如果存在）。
-    private static func relatedItems(of storeURL: URL) -> [URL] {
+    private static func relatedItems(of storeURL: URL) throws -> [URL] {
         let directory = storeURL.deletingLastPathComponent()
         let storeName = storeURL.lastPathComponent
         let supportName = "."
             + storeURL.deletingPathExtension().lastPathComponent
             + "_SUPPORT"
 
-        guard let names = try? FileManager.default.contentsOfDirectory(
-            atPath: directory.path
-        ) else {
-            return []
+        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        let allowed = [storeName + "-wal", storeName + "-shm", storeName + "-journal", supportName, storeName]
+        guard names.contains(storeName) else { throw CocoaError(.fileNoSuchFile) }
+        return try allowed.filter(names.contains).map { name in
+            let url = directory.appendingPathComponent(name)
+            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey])
+            guard values.isSymbolicLink != true, name == supportName ? values.isDirectory == true : values.isRegularFile == true,
+                  name != storeName || (values.fileSize ?? 0) > 0 else { throw CocoaError(.fileReadCorruptFile) }
+            return url
         }
-
-        return names
-            .filter { name in
-                name == storeName
-                    || name.hasPrefix(storeName + "-")
-                    || name == supportName
-            }
-            .map { directory.appendingPathComponent($0) }
     }
 
-    private static func makeBackupDirectory(label: String) throws -> URL {
+    private static func backupURL(label: String, root: URL) -> URL {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-
-        let name = "\(formatter.string(from: Date()))-\(label)"
-        let directory = backupsDirectory.appendingPathComponent(
-            name,
-            isDirectory: true
-        )
-
-        try FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true
-        )
-
-        return directory
+        formatter.dateFormat = "yyyyMMdd-HHmmssSSS"
+        return root.appendingPathComponent("\(formatter.string(from: Date()))-\(label)-\(UUID())", isDirectory: true)
     }
 
     /// 只保留最近 `maximumBackupCount` 份备份。
     /// 文件夹名以时间开头，按名字排序就是按时间排序。
-    private static func pruneOldBackups() {
+    private static func pruneOldBackups(in root: URL, keeping latest: URL) {
         guard let names = try? FileManager.default.contentsOfDirectory(
-            atPath: backupsDirectory.path
+            atPath: root.path
         ) else {
             return
         }
 
         let sortedNames = names
-            .filter { !$0.hasPrefix(".") }
+            .filter { !$0.hasPrefix(".") && $0 != latest.lastPathComponent }
             .sorted(by: >)
 
-        for name in sortedNames.dropFirst(maximumBackupCount) {
-            let url = backupsDirectory.appendingPathComponent(name)
+        for name in sortedNames.dropFirst(maximumBackupCount - 1) {
+            let url = root.appendingPathComponent(name)
 
             do {
                 try FileManager.default.removeItem(at: url)
             } catch {
                 backupLogger.error(
-                    "删除旧备份失败：\(error.localizedDescription, privacy: .public)"
+                    "删除旧备份失败：\(error.localizedDescription, privacy: .private)"
                 )
             }
         }

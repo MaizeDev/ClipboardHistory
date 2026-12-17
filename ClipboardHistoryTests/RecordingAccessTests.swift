@@ -4,6 +4,36 @@ import XCTest
 
 @MainActor
 final class RecordingAccessTests: XCTestCase {
+    func testBackupsVerifyFilesAndRollbackPartialMove() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let backups = root.appendingPathComponent("Backups")
+        let store = root.appendingPathComponent("default.store")
+        let wal = root.appendingPathComponent("default.store-wal")
+        let support = root.appendingPathComponent(".default_SUPPORT")
+        defer { try? fm.removeItem(at: root) }
+        XCTAssertThrowsError(try StoreBackup.backup(storeURL: store, label: "missing", root: backups))
+        try fm.createDirectory(at: support, withIntermediateDirectories: true)
+        try Data([1]).write(to: store)
+        try Data([2]).write(to: wal)
+        try Data([3]).write(to: support.appendingPathComponent("blob"))
+        for _ in 0..<6 {
+            let backup = try StoreBackup.backup(storeURL: store, label: "test", root: backups)
+            XCTAssertEqual(try Data(contentsOf: backup.appendingPathComponent(".default_SUPPORT/blob")), Data([3]))
+        }
+        let before = try fm.contentsOfDirectory(atPath: backups.path).sorted()
+        XCTAssertEqual(before.count, 5)
+        XCTAssertThrowsError(try StoreBackup.moveAside(storeURL: store, label: "failed", root: backups) { src, dst in
+            if src.lastPathComponent == store.lastPathComponent { throw CocoaError(.fileWriteOutOfSpace) }
+            try fm.moveItem(at: src, to: dst)
+        })
+        XCTAssertEqual(try Data(contentsOf: wal), Data([2]))
+        XCTAssertEqual(try Data(contentsOf: support.appendingPathComponent("blob")), Data([3]))
+        try fm.removeItem(at: store)
+        XCTAssertThrowsError(try StoreBackup.backup(storeURL: store, label: "partial", root: backups))
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: backups.path).sorted(), before)
+    }
+
     func testFirstLaunchDeferralDoesNotBecomeUpgrade() throws {
         let name = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
