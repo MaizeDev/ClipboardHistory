@@ -67,33 +67,16 @@ enum HistoryPanelTypeFilter: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
-    func includes(
-        _ row: HistoryRow,
-        fullText: (HistoryRow) -> String?
-    ) -> Bool {
+    /// Cheap candidates only. The link filter checks full text in batches.
+    func includes(_ row: HistoryRow) -> Bool {
         switch self {
         case .all: true
-        case .text: row.type == .text || row.type == .rtf
+        case .text, .link: row.supportsPlainText
         case .image: row.type == .image
-        case .link: containsLink(row, fullText: fullText)
         case .file: row.type == .fileURL
         case .other: row.type == .unknown
         case .app: true
         }
     }
 
-    private func containsLink(
-        _ row: HistoryRow,
-        fullText: (HistoryRow) -> String?
-    ) -> Bool {
-        guard row.type == .text || row.type == .rtf,
-              let content = fullText(row) else {
-            return false
-        }
-
-        return content.range(
-            of: #"https?://\S+|www\.\S+"#,
-            options: .regularExpression
-        ) != nil
-    }
 }

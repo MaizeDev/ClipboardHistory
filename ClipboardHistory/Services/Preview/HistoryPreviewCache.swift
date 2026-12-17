@@ -50,6 +50,10 @@ final class HistoryPreviewCache {
 
     // MARK: - Text
 
+    func hasFullText(_ key: String) -> Bool {
+        fullTextCache.object(forKey: key as NSString) != nil
+    }
+
     /// 卡片上显示的预览文字（最多 `maximumPreviewCharacters` 个字符）。
     /// 命中缓存时直接返回；没有缓存时调用 `compute` 取完整文字，截断后缓存。
     func previewText(

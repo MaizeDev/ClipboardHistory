@@ -95,7 +95,7 @@ struct HistoryListView: View {
         // 每次刷新只过滤、排序一次，后面所有用到的地方共用这份结果。
         let input = SearchInput(query: normalizedSearchQuery, section: section, typeFilter: typeFilter,
                                 selectedAppBundleID: selectedAppBundleID, revision: store.revision)
-        let pending = !input.query.isEmpty && completedSearch != input
+        let pending = (!input.query.isEmpty || typeFilter == .link) && completedSearch != input
         let scoped = pending ? [] : scopedItems
         let visibleItems = visibleItems(from: scoped)
         let visibleIDs = visibleItems.map(\.id)
@@ -262,7 +262,7 @@ struct HistoryListView: View {
 
         return candidates.filter { row in
             (selectedAppBundleID == nil || row.sourceBundleID == selectedAppBundleID)
-                && typeFilter.includes(row, fullText: store.previewText(for:))
+                && typeFilter.includes(row)
         }
     }
 
@@ -273,7 +273,7 @@ struct HistoryListView: View {
     private func visibleItems(from scoped: [HistoryRow]) -> [HistoryRow] {
         let matched: [HistoryRow]
 
-        if normalizedSearchQuery.isEmpty {
+        if normalizedSearchQuery.isEmpty && typeFilter != .link {
             matched = scoped
         } else if let searchMatchIDs {
             matched = scoped.filter { searchMatchIDs.contains($0.id) }
@@ -309,40 +309,20 @@ struct HistoryListView: View {
     private func updateSearchMatches(_ input: SearchInput) async {
         let query = input.query
 
-        guard !query.isEmpty else {
+        guard !query.isEmpty || input.typeFilter == .link else {
             searchMatchIDs = nil
             completedSearch = nil
             return
         }
 
-        try? await Task.sleep(for: .milliseconds(150))
+        if !query.isEmpty { try? await Task.sleep(for: .milliseconds(150)) }
         guard !Task.isCancelled else {
             return
         }
 
-        let rows = scopedItems
-        var matched: Set<UUID> = []
-        matched.reserveCapacity(rows.count / 4)
-
-        for (index, row) in rows.enumerated() {
-            if Task.isCancelled {
-                return
-            }
-
-            if HistorySearch.matches(
-                row,
-                query: query,
-                fullText: { store.fullText(for: $0) }
-            ) {
-                matched.insert(row.id)
-            }
-
-            if index.isMultiple(of: 32) {
-                await Task.yield()
-            }
-        }
-
-        guard !Task.isCancelled, store.revision == input.revision else {
+        guard let matched = await HistorySearch.matchingIDs(in: scopedItems, query: query,
+            linksOnly: input.typeFilter == .link, store: store),
+              !Task.isCancelled, store.revision == input.revision else {
             return
         }
 

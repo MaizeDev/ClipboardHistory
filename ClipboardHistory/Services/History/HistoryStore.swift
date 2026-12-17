@@ -35,6 +35,7 @@ final class HistoryStore {
     private let modelContext: ModelContext
 
     @ObservationIgnored var onChange: ((Set<UUID>) -> Void)?
+    @ObservationIgnored private var links: [String: Bool] = [:]
 
     init(modelContext: ModelContext) {
         self.modelContext = modelContext
@@ -71,6 +72,10 @@ final class HistoryStore {
     /// 新增或更新一条记录，并放到按时间排序的正确位置。
     func upsert(_ item: HistoryItem) {
         let row = HistoryRow(item: item)
+        if row.type == .text, item.contentData.count <= 4096, links[row.contentHash] == nil,
+           let text = item.textContent {
+            links[row.contentHash] = HistorySearch.containsLink(text)
+        }
 
         if let old = rows.first(where: { $0.id == row.id }), old.previewKey != row.previewKey {
             HistoryPreviewCache.shared.remove(old)
@@ -91,6 +96,7 @@ final class HistoryStore {
 
         var removedFiles = false
         for row in rows where ids.contains(row.id) {
+            links[row.contentHash] = nil
             HistoryPreviewCache.shared.remove(row)
             if row.type == .image { ImageThumbnailService.shared.remove(row.contentHash) }
             if row.type == .fileURL { removedFiles = true }
@@ -101,6 +107,7 @@ final class HistoryStore {
     }
 
     func removeAll() {
+        links.removeAll()
         HistoryPreviewCache.shared.removeAll()
         ImageThumbnailService.shared.removeAll()
         FileThumbnailService.shared.removeAll()
@@ -163,8 +170,30 @@ final class HistoryStore {
         }
     }
 
+    func linkFlag(for row: HistoryRow) -> Bool? { links[row.contentHash] }
+
+    func containsLink(_ row: HistoryRow) -> Bool {
+        if let flag = linkFlag(for: row) { return flag }
+        guard row.supportsPlainText, let text = fullText(for: row) else { return false }
+        let found = HistorySearch.containsLink(text)
+        links[row.contentHash] = found
+        return found
+    }
+
+    func prefetchText(_ rows: [HistoryRow]) {
+        let cache = HistoryPreviewCache.shared
+        let ids = rows.filter { !cache.hasFullText($0.contentHash) }.map(\.id)
+        guard !ids.isEmpty else { return }
+        let descriptor = FetchDescriptor<HistoryItem>(predicate: #Predicate { ids.contains($0.id) })
+        guard let items = try? modelContext.fetch(descriptor) else { return }
+        for item in items {
+            _ = cache.fullText(forKey: item.contentHash) { item.textContent }
+        }
+    }
+
     /// 搜索用的完整文字。文字、富文本和文件类型都有。
     func fullText(for row: HistoryRow) -> String? {
+        if row.type == .fileURL { return row.fileURLs.map(\.path).joined(separator: "\n") }
         guard row.type != .image, row.type != .unknown else {
             return nil
         }

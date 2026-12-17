@@ -34,13 +34,8 @@ struct HistoryPanelContentView: View {
     @Environment(HistoryStore.self) private var store
 
     private static let categoryChips: [SpotlightFilterBar<HistoryPanelTypeFilter>.Chip] = [
-        .init(tag: .all, title: "全部", symbol: "square.grid.2x2"),
-        .init(tag: .text, title: "文字", symbol: "text.alignleft"),
-        .init(tag: .image, title: "图片", symbol: "photo"),
-        .init(tag: .link, title: "链接", symbol: "link"),
-        .init(tag: .file, title: "文件", symbol: "doc"),
-        .init(tag: .app, title: "App", symbol: "app")
-    ]
+        HistoryPanelTypeFilter.all, .text, .image, .link, .file, .app
+    ].map { .init(tag: $0, title: $0.title, symbol: $0.symbol) }
 
     private var showsGrid: Bool {
         viewState.selectedTypeFilter == .app && viewState.selectedAppBundleID == nil
@@ -110,7 +105,7 @@ struct HistoryPanelContentView: View {
         HStack(spacing: 0) {
             HistoryListView(
                 searchText: viewState.searchText,
-                section: .history,
+                section: viewState.selectedSection,
                 typeFilter: viewState.selectedTypeFilter,
                 selectedAppBundleID: viewState.selectedAppBundleID,
                 selectedItemID: $viewState.selectedItemID,
@@ -206,10 +201,9 @@ struct HistoryPanelContentView: View {
             row.id == selectedItemID
                 && (viewState.selectedAppBundleID == nil
                     || row.sourceBundleID == viewState.selectedAppBundleID)
-                && viewState.selectedTypeFilter.includes(
-                    row,
-                    fullText: store.previewText(for:)
-                )
+                && (viewState.selectedSection == .history || row.isFavorite)
+                && viewState.selectedTypeFilter.includes(row)
+                && (viewState.selectedTypeFilter != .link || store.linkFlag(for: row) == true)
                 && (viewState.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     || HistorySearch.matches(
                         row,

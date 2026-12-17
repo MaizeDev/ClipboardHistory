@@ -6,6 +6,26 @@ import XCTest
 
 @MainActor
 final class PanelRenderTests: XCTestCase {
+    func testLinkSearchUsesCompleteTextAcrossBatches() async throws {
+        let container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let store = HistoryStore(modelContext: container.mainContext)
+        for index in 0..<40 {
+            container.mainContext.insert(HistoryItem(contentData: Data("item \(index)".utf8), contentType: .text))
+        }
+        let long = String(repeating: "a", count: 650) + " HTTPS://example.org"
+        let item = HistoryItem(contentData: Data(long.utf8), contentType: .text, sourceAppName: "Source")
+        container.mainContext.insert(item)
+        try container.mainContext.save()
+        XCTAssertTrue(store.reload())
+        let row = try XCTUnwrap(store.rows.first { $0.id == item.id })
+        XCTAssertTrue(HistorySearch.matches(row, query: "Source") { _ in XCTFail(); return nil })
+        for query in ["", "example", "Source"] {
+            let ids = await HistorySearch.matchingIDs(in: store.rows, query: query, linksOnly: true, store: store)
+            XCTAssertEqual(ids, [item.id])
+        }
+        XCTAssertEqual(store.linkFlag(for: row), true)
+    }
+
     func testPendingSearchNeverChoosesUnfilteredRows() async throws {
         let container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let store = HistoryStore(modelContext: container.mainContext)

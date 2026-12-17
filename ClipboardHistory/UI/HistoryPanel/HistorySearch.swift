@@ -38,30 +38,34 @@ enum HistorySearch {
         query: String,
         fullText: (HistoryRow) -> String?
     ) -> Bool {
-        searchableValues(for: row, fullText: fullText).contains { value in
-            value.localizedCaseInsensitiveContains(query)
-        }
+        matchesMetadata(row, query: query) || fullText(row)?.localizedCaseInsensitiveContains(query) == true
     }
 
-    private static func searchableValues(
-        for row: HistoryRow,
-        fullText: (HistoryRow) -> String?
-    ) -> [String] {
-        let fileNames = row.originalURLs
-            .map(\.lastPathComponent)
-            .joined(separator: " ")
+    static func matchesMetadata(_ row: HistoryRow, query: String) -> Bool {
+        row.sourceAppName.localizedCaseInsensitiveContains(query)
+            || row.originalURLs.map(\.lastPathComponent).joined(separator: " ").localizedCaseInsensitiveContains(query)
+    }
 
-        return [
-            fullText(row),
-            fileNames,
-            row.sourceAppName
-        ]
-        .compactMap { value in
-            guard let value, !value.isEmpty else {
-                return nil
+    static func containsLink(_ text: String) -> Bool {
+        text.range(of: #"https?://\S+|www\.\S+"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    static func matchingIDs(in rows: [HistoryRow], query: String, linksOnly: Bool, store: HistoryStore) async -> Set<UUID>? {
+        var result = Set<UUID>()
+        let revision = store.revision
+        for start in stride(from: 0, to: rows.count, by: 32) {
+            guard !Task.isCancelled, revision == store.revision else { return nil }
+            let batch = rows[start..<min(start + 32, rows.count)]
+            let missing = batch.filter { row in
+                guard row.supportsPlainText else { return false }
+                if linksOnly && store.linkFlag(for: row) == nil { return true }
+                return !query.isEmpty && !matchesMetadata(row, query: query)
             }
-
-            return value
+            store.prefetchText(missing)
+            let candidates = linksOnly ? batch.filter { store.containsLink($0) } : Array(batch)
+            result.formUnion(filter(candidates, query: query, fullText: store.fullText(for:)).map(\.id))
+            await Task.yield()
         }
+        return result
     }
 }
