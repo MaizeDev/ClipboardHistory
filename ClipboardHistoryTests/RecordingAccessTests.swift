@@ -34,6 +34,25 @@ final class RecordingAccessTests: XCTestCase {
         XCTAssertEqual(next.status(paused: true), "已暂停，下次启动恢复")
     }
 
+    func testResumeSkipsUnpolledChangesAndAcceptsNextCopy() {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        var paused = true
+        let monitor = ClipboardMonitor(pasteboard: board, isRecordingPaused: { paused })
+        var captures = 0
+        monitor.onCapture = { _ in captures += 1 }
+        for index in 0...2 {
+            board.clearContents()
+            board.setString(String(index), forType: .string)
+            if index == 1 {
+                paused = false
+                monitor.resetRecordingBaseline()
+            }
+            monitor.checkPasteboard()
+            XCTAssertEqual(captures, index == 2 ? 1 : 0)
+        }
+    }
+
     func testUpgradeAndAccessPolicies() throws {
         for existing in [true, false] {
             let name = UUID().uuidString

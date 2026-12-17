@@ -131,16 +131,19 @@ final class ClipboardMonitor {
 
     // MARK: - Lifecycle
 
+    /// Only read the counter at a recording boundary, never the previous payload.
+    func resetRecordingBaseline() {
+        ignoredChangeCount = nil
+        lastChangeCount = pasteboard.changeCount
+        recentFrontmostBundleIDs = Self.bundleIDs(of: NSWorkspace.shared.frontmostApplication)
+    }
+
     func start() {
         guard timer == nil else {
             return
         }
 
-        lastChangeCount = pasteboard.changeCount
-
-        recentFrontmostBundleIDs = Self.bundleIDs(
-            of: NSWorkspace.shared.frontmostApplication
-        )
+        resetRecordingBaseline()
 
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,

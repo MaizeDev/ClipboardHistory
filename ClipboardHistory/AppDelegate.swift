@@ -113,7 +113,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.preferences.isRecordingPaused ?? false
             },
             onToggleRecordingPaused: { [weak self] in
-                self?.preferences.isRecordingPaused.toggle()
+                guard let self else { return }
+                preferences.isRecordingPaused.toggle()
+                if !preferences.isRecordingPaused { clipboardMonitor?.resetRecordingBaseline() }
             },
             onTogglePanel: { [weak panel] in
                 panel?.toggle()
