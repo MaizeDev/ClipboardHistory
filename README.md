@@ -108,7 +108,7 @@ xcodebuild \
   build
 ```
 
-Run `./Tests/run_logic_tests.sh` from the project root for standalone logic checks. They use an in-memory database and require no Xcode test target.
+Run `swift test` from the project root for the XCTest suite, including temporary database migration and offscreen panel tests. No local Xcode test target is required. Run `./Tests/run_logic_tests.sh` for the smaller standalone logic checks. Use the Xcode project for building the app bundle.
 
 ## Packaging a DMG
 

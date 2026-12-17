@@ -6,6 +6,11 @@ import XCTest
 
 @MainActor
 final class PanelRenderTests: XCTestCase {
+    override func setUp() async throws {
+        try await super.setUp()
+        _ = NSApplication.shared
+    }
+
     func testLinkSearchUsesCompleteTextAcrossBatches() async throws {
         let container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let store = HistoryStore(modelContext: container.mainContext)

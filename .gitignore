@@ -5,6 +5,7 @@
 !/ClipboardHistory/
 !/ClipboardHistoryTests/
 !/Tests/
+!/Package.swift
 !/ClipboardHistory.xcodeproj/
 !/README.md
 !/README-zh.md

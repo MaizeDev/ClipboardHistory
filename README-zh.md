@@ -108,7 +108,7 @@ xcodebuild \
   build
 ```
 
-在项目根目录运行 `./Tests/run_logic_tests.sh` 可执行独立逻辑测试。测试使用内存数据库，无需 Xcode 测试目标。
+在项目根目录运行 `swift test` 可执行 XCTest 测试，包括临时数据库迁移和面板离屏渲染，无需本地 Xcode 测试目标。运行 `./Tests/run_logic_tests.sh` 可执行精简的独立逻辑检查。构建应用包仍使用 Xcode 工程。
 
 ## 打包 DMG
 
