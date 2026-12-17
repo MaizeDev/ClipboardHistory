@@ -11,9 +11,9 @@ final class RecordingAccess {
     @ObservationIgnored var onStart: () -> Void = {}
 
     /// Called before opening the store or writing its schema version, including on an empty upgrade.
-    static func bootstrap(defaults: UserDefaults, storeExists: Bool) {
+    static func bootstrap(defaults: UserDefaults, storeExists: Bool, allowVersionMarker: Bool = true) {
         guard defaults.object(forKey: key) == nil else { return }
-        let upgrading = storeExists || defaults.object(forKey: "storeSchemaVersion") != nil
+        let upgrading = storeExists || (allowVersionMarker && defaults.object(forKey: "storeSchemaVersion") != nil)
         defaults.set((upgrading ? State.started : .firstLaunch).rawValue, forKey: key)
     }
 

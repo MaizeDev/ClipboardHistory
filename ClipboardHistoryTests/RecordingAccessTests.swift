@@ -1,9 +1,51 @@
 import AppKit
+import SwiftData
 import XCTest
 @testable import ClipboardHistory
 
 @MainActor
 final class RecordingAccessTests: XCTestCase {
+    func testMigrationOnlyArchivesRecognizedHistoryAndPreservesExternalData() throws {
+        let fm = FileManager.default
+        for known in [false, true] {
+            let name = UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+            let root = fm.temporaryDirectory.appendingPathComponent(name)
+            defer {
+                defaults.removePersistentDomain(forName: name)
+                try? fm.removeItem(at: root)
+            }
+            try fm.createDirectory(at: root, withIntermediateDirectories: true)
+            let app = root.appendingPathComponent("ClipboardHistory")
+            let legacy = root.appendingPathComponent("default.store")
+            let blob = Data(repeating: 17, count: 2 * 1024 * 1024)
+            if known {
+                try autoreleasepool {
+                    let db = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: legacy))
+                    db.mainContext.insert(HistoryItem(contentData: blob, contentType: .image, isFavorite: true))
+                    try db.mainContext.save()
+                }
+            } else {
+                defaults.set(2, forKey: "storeSchemaVersion")
+                try Data([1, 2, 3]).write(to: legacy)
+            }
+            let target = try HistoryStoreLocation.prepare(legacy: legacy, root: app, defaults: defaults)
+            XCTAssertEqual(try HistoryStoreLocation.prepare(legacy: legacy, root: app, defaults: defaults), target)
+            XCTAssertEqual(RecordingAccess(defaults: defaults).state, known ? .started : .firstLaunch)
+            if known {
+                XCTAssertFalse(fm.fileExists(atPath: legacy.path))
+                XCTAssertEqual(try fm.contentsOfDirectory(atPath: app.appendingPathComponent("Backups").path).count, 1)
+                let db = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: target))
+                let row = try XCTUnwrap(db.mainContext.fetch(FetchDescriptor<HistoryItem>()).first)
+                XCTAssertTrue(row.isFavorite)
+                XCTAssertTrue(row.contentData == blob)
+            } else {
+                XCTAssertEqual(try Data(contentsOf: legacy), Data([1, 2, 3]))
+                XCTAssertFalse(fm.fileExists(atPath: app.appendingPathComponent("Backups").path))
+            }
+        }
+    }
+
     func testBackupsVerifyFilesAndRollbackPartialMove() throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)

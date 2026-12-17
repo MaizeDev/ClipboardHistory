@@ -41,15 +41,12 @@ enum ModelContainerFactory {
 
     private static func make() -> Outcome {
         let schema = Schema([HistoryItem.self])
-        let configuration = ModelConfiguration(
-            schema: schema,
-            isStoredInMemoryOnly: false
-        )
-        let storeURL = configuration.url
-
-        RecordingAccess.bootstrap(defaults: .standard, storeExists: StoreBackup.storeExists(at: storeURL))
+        let storeURL: URL
         do {
-            try StoreBackup.checkForInterruptedMove(in: StoreBackup.backupsDirectory)
+            storeURL = try HistoryStoreLocation.prepare(
+                legacy: ModelConfiguration(schema: schema).url,
+                root: StoreBackup.backupsDirectory.deletingLastPathComponent(), defaults: .standard
+            )
             try backupBeforeSchemaChangeIfNeeded(storeURL: storeURL)
         } catch {
             return temporaryStore(schema: schema, errorDescription: "数据库备份未完成，请保留原文件并重启重试。")
@@ -58,7 +55,7 @@ enum ModelContainerFactory {
         do {
             let container = try ModelContainer(
                 for: schema,
-                configurations: [configuration]
+                configurations: [ModelConfiguration(schema: schema, url: storeURL)]
             )
 
             UserDefaults.standard.set(
@@ -126,10 +123,7 @@ enum ModelContainerFactory {
             let container = try ModelContainer(
                 for: schema,
                 configurations: [
-                    ModelConfiguration(
-                        schema: schema,
-                        isStoredInMemoryOnly: false
-                    )
+                    ModelConfiguration(schema: schema, url: storeURL)
                 ]
             )
 

@@ -71,21 +71,26 @@ enum StoreBackup {
     @discardableResult
     static func backup(storeURL: URL, label: String, root: URL = backupsDirectory) throws -> URL {
         let fm = FileManager.default
-        let files = try relatedItems(of: storeURL)
         let staging = root.appendingPathComponent(".pending-" + UUID().uuidString)
-        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: staging) }
+        try copyVerified(storeURL, to: staging)
+        let destination = backupURL(label: label, root: root)
+        try fm.moveItem(at: staging, to: destination)
+        pruneOldBackups(in: root, keeping: destination)
+        backupLogger.info("历史数据库备份已核对完成")
+        return destination
+    }
+
+    static func copyVerified(_ storeURL: URL, to staging: URL) throws {
+        let fm = FileManager.default
+        let files = try relatedItems(of: storeURL)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
         for file in files {
             try fm.copyItem(at: file, to: staging.appendingPathComponent(file.lastPathComponent))
         }
         guard try relatedItems(of: storeURL) == files, files.allSatisfy({ file in
             fm.contentsEqual(atPath: file.path, andPath: staging.appendingPathComponent(file.lastPathComponent).path)
         }) else { throw CocoaError(.fileReadCorruptFile) }
-        let destination = backupURL(label: label, root: root)
-        try fm.moveItem(at: staging, to: destination)
-        pruneOldBackups(in: root, keeping: destination)
-        backupLogger.info("历史数据库备份已核对完成")
-        return destination
     }
 
     /// 把打不开的数据库整体移走（不删除），让 App 可以新建一个空的数据库。
