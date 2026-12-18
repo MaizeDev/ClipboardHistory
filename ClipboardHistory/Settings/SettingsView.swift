@@ -294,11 +294,6 @@ struct SettingsView: View {
         if let cleanup {
             HistoryStorageSettings(manager: cleanup.manager)
         }
-        Section {
-            LabeledContent("整理失效文件或清空历史") {
-                Button("前往清理") { navigation.page = .cleanup }
-            }
-        }
     }
 
     @ViewBuilder private var cleanupSettings: some View {
