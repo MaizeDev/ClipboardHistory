@@ -17,7 +17,7 @@ struct SearchBar: View {
     private var isFocused: Bool
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: HistoryPanelLayout.searchBottomGap) {
             HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 20, weight: .regular))
@@ -34,18 +34,22 @@ struct SearchBar: View {
                 .font(SpotlightTheme.searchFont)
 
                 if !text.isEmpty {
-                    Button("清除搜索", systemImage: "xmark.circle.fill") {
+                    Button {
                         text = ""
                         isFocused = true
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .frame(width: HistoryPanelLayout.clearButtonSize, height: HistoryPanelLayout.clearButtonSize)
+                            .contentShape(Rectangle())
                     }
-                    .labelStyle(.iconOnly)
+                    .accessibilityLabel("清除搜索")
                     .foregroundStyle(SpotlightTheme.secondary)
                     .buttonStyle(.plain)
                     .help("清除搜索")
                 }
             }
-            .padding(.horizontal, 10)
-            .frame(height: 40)
+            .padding(.horizontal, HistoryPanelLayout.searchInset)
+            .frame(height: HistoryPanelLayout.searchHeight)
 
             Rectangle()
                 .fill(SpotlightTheme.separator)

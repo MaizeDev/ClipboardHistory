@@ -12,9 +12,23 @@ enum HistoryPanelLayout {
     static let height: CGFloat = 620
     static let focusedListWidth: CGFloat = 276
     static let detailDividerWidth: CGFloat = 1
-    static let headerDragInset: CGFloat = 0
-    static let headerDragMaxX: CGFloat = .greatestFiniteMagnitude
-    static let headerDragEdgeHeight: CGFloat = 10
+    static let searchHeight: CGFloat = 40
+    static let searchInset: CGFloat = 10
+    static let clearButtonSize: CGFloat = 28
+    static let searchBottomGap: CGFloat = 10
+
+    enum HeaderTarget { case edge, search, clear, content }
+
+    static func headerTarget(at point: CGPoint, size: CGSize, hasQuery: Bool) -> HeaderTarget {
+        let top = size.height - point.y
+        let padding = SpotlightTheme.panelPadding
+        if top < padding { return .edge }
+        if top >= padding + searchHeight + searchBottomGap { return .content }
+        let clear = CGRect(x: size.width - padding - searchInset - clearButtonSize,
+                           y: padding + (searchHeight - clearButtonSize) / 2,
+                           width: clearButtonSize, height: clearButtonSize)
+        return hasQuery && clear.contains(CGPoint(x: point.x, y: top)) ? .clear : .search
+    }
 }
 
 struct HistoryPanelContentView: View {

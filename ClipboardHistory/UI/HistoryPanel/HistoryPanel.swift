@@ -111,21 +111,23 @@ final class HistoryPanel: NSPanel {
             }
             return
         }
-        // Do not reflow the list between mouseDown and the start of a drag.
         if event.type == .leftMouseDown {
-            if event.locationInWindow.y >= frame.height - SpotlightTheme.panelPadding - 40,
-               event.locationInWindow.x < frame.width - 54 {
-                viewState.focusSearch()
-            }
-
-            if isInDragRegion(event) {
-                if event.clickCount == 2 {
-                    // 双击标题栏：恢复到屏幕中央。
-                    resetPosition()
-                } else {
-                    performDrag(with: event)
-                }
+            switch HistoryPanelLayout.headerTarget(at: event.locationInWindow, size: frame.size,
+                                                  hasQuery: !viewState.searchText.isEmpty) {
+            case .edge:
+                if event.clickCount == 2 { resetPosition() } else { performDrag(with: event) }
                 return
+            case .search:
+                if startsWindowDrag(event) {
+                    performDrag(with: event)
+                    return
+                }
+                viewState.focusSearch()
+                viewState.requestSearchFocus()
+            case .clear:
+                viewState.focusSearch()
+            case .content:
+                break
             }
         }
 
@@ -235,14 +237,20 @@ final class HistoryPanel: NSPanel {
 
     // MARK: - Position
 
-    /// 顶部标题栏（除关闭按钮外）是拖动区域。
-    /// 浮窗是无边框窗口，内容又是 SwiftUI，直接拖窗口背景不起作用，所以单独处理。
-    private func isInDragRegion(_ event: NSEvent) -> Bool {
-        let point = event.locationInWindow
-
-        return point.y >= frame.height - HistoryPanelLayout.headerDragEdgeHeight
-            && point.x >= HistoryPanelLayout.headerDragInset
-            && point.x <= HistoryPanelLayout.headerDragMaxX
+    /// 在输入框接管鼠标跟踪前区分拖窗与点击。保留 mouseUp，让编辑器正常定位光标。
+    private func startsWindowDrag(_ down: NSEvent) -> Bool {
+        guard down.clickCount == 1,
+              down.modifierFlags.intersection([.command, .control, .shift, .option]).isEmpty,
+              (firstResponder as? NSTextView)?.hasMarkedText() != true else { return false }
+        let start = down.locationInWindow
+        while let next = nextEvent(matching: [.leftMouseDragged, .leftMouseUp], until: .distantFuture,
+                                   inMode: .eventTracking, dequeue: false), next.type == .leftMouseDragged {
+            let point = next.locationInWindow
+            if hypot(point.x - start.x, point.y - start.y) >= 4 { return true }
+            // 吞掉点击时的轻微抖动，继续等待拖动或松开。
+            _ = nextEvent(matching: .leftMouseDragged, until: .distantPast, inMode: .eventTracking, dequeue: true)
+        }
+        return false
     }
 
     private func rememberPosition() {
@@ -433,7 +441,7 @@ final class HistoryPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
-        // 拖动由标题栏区域自己处理（见 isInDragRegion），不依赖窗口背景拖动。
+        // 拖动由标题栏区域自己处理（见 startsWindowDrag），不依赖窗口背景拖动。
         isMovableByWindowBackground = false
         isReleasedWhenClosed = false
         // 面板在 resignKey() 中自行收起。不要再让 AppKit 隐藏一次，

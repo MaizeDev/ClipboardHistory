@@ -19,6 +19,21 @@ final class PanelStateTests: XCTestCase {
         XCTAssertEqual(shortViewport.travel, 0)
     }
 
+    func testSearchDragCoversHeaderAndExcludesVisibleClearButtonAndChips() {
+        let size = CGSize(width: 680, height: 620)
+        func target(_ x: CGFloat, _ top: CGFloat, query: Bool = true) -> HistoryPanelLayout.HeaderTarget {
+            HistoryPanelLayout.headerTarget(at: CGPoint(x: x, y: size.height - top), size: size, hasQuery: query)
+        }
+        XCTAssertEqual(target(340, 5), .edge)
+        XCTAssertEqual(target(32, 32), .search)
+        XCTAssertEqual(target(340, 32), .search)
+        XCTAssertEqual(target(644, 32, query: false), .search)
+        XCTAssertEqual(target(644, 32), .clear)
+        XCTAssertEqual(target(640, 58), .search)
+        XCTAssertEqual(target(32, 75), .content)
+        XCTAssertEqual(target(340, 142), .content)
+    }
+
     func testOffsetStaysInsideNegativeOriginDisplay() {
         let screen = CGRect(x: -1600, y: 100, width: 1600, height: 1000)
         let frame = HistoryPanelPlacement.frame(panelSize: CGSize(width: 680, height: 620),
