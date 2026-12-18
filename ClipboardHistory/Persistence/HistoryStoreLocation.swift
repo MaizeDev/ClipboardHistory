@@ -29,6 +29,7 @@ enum HistoryStoreLocation {
                     try StoreBackup.copyVerified(legacy, to: pending)
                     guard try belongsToHistory(pending.appendingPathComponent(legacy.lastPathComponent), root: root)
                     else { throw CocoaError(.fileReadCorruptFile) }
+                    try StorageUsage.requireSpace(at: root, bytes: StorageUsage.storeBytes(legacy))
                     try fm.moveItem(at: pending, to: staged)
                     do {
                         try StoreBackup.moveAside(storeURL: legacy, label: "legacy", root: backups)

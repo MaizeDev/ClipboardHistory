@@ -97,7 +97,7 @@ final class HistoryManager {
         let revision = store.revision
         let limit = maximumUnpinnedItemCount()
         let days = retentionDays()
-        let staging = try await LegacyHistoryImport.verifiedCopy(of: source)
+        let staging = try await LegacyHistoryImport.verifiedCopy(of: source, destination: storeURL)
         defer { try? FileManager.default.removeItem(at: staging) }
         try Task.checkCancellation()
         guard revision == store.revision, !modelContext.hasChanges, canImport(),

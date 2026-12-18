@@ -93,13 +93,15 @@ enum LegacyHistoryImport {
     }
 
     /// 旧版在迁移后可能重新创建同名文件。仅在用户确认后复制完整文件组。
-    @concurrent static func verifiedCopy(of source: URL) async throws -> URL {
+    @concurrent static func verifiedCopy(of source: URL, destination: URL) async throws -> URL {
         let fm = FileManager.default
         let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         do {
             guard try HistoryStoreLocation.belongsToHistory(source, root: folder) else { throw LegacyImportError.unavailable }
             try StoreBackup.copyVerified(source, to: folder)
+            try StorageUsage.requireSpace(at: destination.deletingLastPathComponent(),
+                                          bytes: 2 * StorageUsage.storeBytes(source))
             guard HistoryStoreLocation.isHistoryCopy(folder.appendingPathComponent(source.lastPathComponent)) else {
                 throw LegacyImportError.unavailable
             }
