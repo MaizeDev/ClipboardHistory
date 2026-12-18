@@ -13,7 +13,7 @@ A lightweight, open-source clipboard history app for macOS that keeps all data o
 3. Open the DMG and drag `CopyLune` into Applications.
 4. Launch the app. Its icon will appear in the menu bar.
 
-**Upgrading from ClipboardHistory?** Disable launch at login and quit the old app. Install CopyLune manually for this transition. Both versions share history, backups and preferences, so run only one at a time. Once you have checked your history, remove the old `.app` and re-enable launch at login if needed. Future updates are available under Preferences → About.
+**Upgrading from ClipboardHistory?** Disable launch at login and quit the old app. Install CopyLune manually for this transition. Both versions share history, backups and preferences, so run only one at a time. Once you have checked your history, remove just the old `.app` and re-enable launch at login if needed. Keep shared app data if an uninstaller offers to remove it. Future updates are available under Preferences → About.
 
 Anyone can download and install the app from Releases without a developer account. The DMG is unsigned. The app has only a local ad-hoc signature, with no Developer ID signature or Apple notarization. macOS may block an app downloaded from the Internet. If that happens, first verify the DMG SHA-256 shown on the Release page. If you trust the official build, the [installation guide](docs/INSTALL-GUIDE.txt) explains how to approve this app through Privacy & Security without disabling Gatekeeper. Do not do this for files from an untrusted source.
 
@@ -50,7 +50,7 @@ Right-click the menu bar icon and choose **偏好设置…** (Preferences). In *
 | --- | --- |
 | 通用 · General | Launch at login, default copy mode, closing after a drag, glass and previews |
 | 快捷键 · Shortcuts | Customize panel, pin, favorite and alternative-copy shortcuts, see key bindings or restore defaults |
-| 历史记录 · History | Set retention limits, reveal storage and backup folders, or import legacy history |
+| 历史记录 · History | Set retention limits, review backup differences, import records and export a compressed backup |
 | 清理 · Cleanup | Check missing files, schedule daily cleanup or clear history and optionally delete backups |
 | 文件与图片 · Files & Images | Show image paths, save small file copies, link a screenshot folder and identify screenshot sources |
 | 隐私与权限 · Privacy & Permissions | Check recording and system access or ignore apps |
@@ -66,7 +66,11 @@ If only **手动下载…** (Manual Download) appears, download the DMG from the
 
 Check the running app’s path in About. History shows the estimated size of the current database and backups, their combined total, and any recognized legacy store separately. Database files may shrink later after deletion. You can open the database and backup folders in Finder. Avoid moving or replacing database files while the app is running.
 
-The first upgrade to the new storage location automatically migrates recognized history. Running an older build afterward may create a separate database at the original location. Only then will **旧版剪贴板记录** appear in History. Quit the older build and click **导入记录…**. Import skips matching content or IDs and leaves the old store intact. If the combined count exceeds your limit, choose a larger preset and confirm the lasting change. Imports above 5,000 ordinary items stop without truncation. Resolve age conflicts or more than three pins before retrying. Pins and favorites do not count toward the limit. Even with age expiry disabled, exceeding the count limit removes the oldest ordinary items.
+In **Preferences → History → 备份与恢复**, expand **查看自动备份** to see when and why each backup was made, its total record count and an estimate of missing records. Choose **检查…** to review the merge before confirming. At startup, CopyLune may prompt once if history is empty or substantially smaller than a backup. Backups kept after clearing history remain available for manual review.
+
+Uninstallers can remove both history and automatic backups. Before uninstalling or moving to another Mac, choose **导出备份…** and select a safe folder outside the app data directory. The compressed `.copylune` file includes current records, pins, favorites and saved file copies. It has an integrity checksum and **is not encrypted**. Use **导入记录…** to select that file or a complete backup folder containing `default.store`. Only import trusted backups.
+
+The first upgrade to the new storage location automatically migrates recognized history. Running an older build afterward may create a separate database at the original location. Only then will **旧版剪贴板记录** appear in History. Quit the older build and click **检查旧版记录…**. Import skips matching content or IDs and leaves the old store intact. If the combined count exceeds your limit, choose a larger preset and confirm the lasting change. Imports above 5,000 ordinary items stop without truncation. Resolve age conflicts or more than three pins before retrying. Pins and favorites do not count toward the limit. Even with age expiry disabled, exceeding the count limit removes the oldest ordinary items.
 
 ### Can I copy an item after the original moves?
 
