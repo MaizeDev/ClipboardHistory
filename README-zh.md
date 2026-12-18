@@ -118,20 +118,23 @@ xcodebuild \
 
 ## 打包 DMG
 
-DMG 打包由单独安装的 `dmgkit` 负责，详见 dmgkit 项目的 README。设置发布版本号、构建 Release 版 App，再打包：
+默认构建使用 Xcode 应用目标中的 `MARKETING_VERSION` 和 `CURRENT_PROJECT_VERSION`，更新检查读取构建产物的版本。发布或测试时可同时指定 `VERSION` 和 `BUILD_NUMBER` 覆盖默认值。请先设置这两个变量，安装独立的 `dmgkit`，并在打包前核对实际版本。
 
 ```bash
-VERSION=1.3.0
+set -e
+: "${VERSION:?}" "${BUILD_NUMBER:?}"
 xcodebuild -project ClipboardHistory.xcodeproj \
   -scheme ClipboardHistory \
   -configuration Release \
   -destination 'generic/platform=macOS' \
   -derivedDataPath build/ReleaseDerivedData \
   MARKETING_VERSION="$VERSION" \
-  CURRENT_PROJECT_VERSION=6 \
+  CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   CODE_SIGNING_ALLOWED=NO \
   build
 APP="build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" = "$VERSION"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")" = "$BUILD_NUMBER"
 codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 make-dmg "$APP" -v "$VERSION" -o dist --guide docs/INSTALL-GUIDE.txt

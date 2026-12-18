@@ -118,20 +118,23 @@ Run `swift test` from the project root for the XCTest suite, including temporary
 
 ## Packaging a DMG
 
-DMG creation is handled by the separately installed `dmgkit`; see its README in the dmgkit project. Set the release version, build the Release app, then package it:
+Default builds use `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` from the Xcode app target. Update checks read the built app’s version. To override both values for testing or release, set `VERSION` and `BUILD_NUMBER` before running the commands below. Install `dmgkit` separately and verify the bundle before packaging.
 
 ```bash
-VERSION=1.3.0
+set -e
+: "${VERSION:?}" "${BUILD_NUMBER:?}"
 xcodebuild -project ClipboardHistory.xcodeproj \
   -scheme ClipboardHistory \
   -configuration Release \
   -destination 'generic/platform=macOS' \
   -derivedDataPath build/ReleaseDerivedData \
   MARKETING_VERSION="$VERSION" \
-  CURRENT_PROJECT_VERSION=6 \
+  CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   CODE_SIGNING_ALLOWED=NO \
   build
 APP="build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" = "$VERSION"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")" = "$BUILD_NUMBER"
 codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 make-dmg "$APP" -v "$VERSION" -o dist --guide docs/INSTALL-GUIDE.txt
