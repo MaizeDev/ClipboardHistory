@@ -7,6 +7,8 @@ trap 'rm -f "$work_dir/logic-tests"; rmdir "$work_dir"' EXIT
 
 swiftc -parse-as-library -default-isolation MainActor \
   ClipboardHistory/Models/{FileURLPayload,HistoryItem,HistoryItem+Content,HistoryItemSnapshot,HistoryRow,StoredFormat}.swift \
+  ClipboardHistory/Persistence/{HistoryStoreLocation,LegacyHistoryImport,StoreBackup}.swift \
+  ClipboardHistory/Settings/RecordingAccess.swift \
   ClipboardHistory/Services/History/{HistoryManager,HistoryStore}.swift \
   ClipboardHistory/Services/Clipboard/{ClipboardMonitor,ScreenshotSource,HistoryFiles,ClipboardImageFile}.swift \
   ClipboardHistory/Services/Preview/{FileThumbnailService,HistoryPreviewCache,ImageThumbnailService}.swift \
