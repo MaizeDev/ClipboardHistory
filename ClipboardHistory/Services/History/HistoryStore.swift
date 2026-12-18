@@ -57,7 +57,17 @@ final class HistoryStore {
 
         do {
             links.removeAll()
-            rows = try modelContext.fetch(descriptor).map(indexedRow)
+            let items = try modelContext.fetch(descriptor)
+            // Only pre-index legacy file rows. No blob access on subsequent launches.
+            if !modelContext.hasChanges {
+                for item in items where item.type == .fileURL && HistoryFiles.Index.decode(item.fileCopyIndex) == nil {
+                    item.fileCopyIndex = HistoryFiles.Index(item.formatsData).encoded
+                }
+                if modelContext.hasChanges {
+                    do { try modelContext.save() } catch { modelContext.rollback() }
+                }
+            }
+            rows = items.map(indexedRow)
             scheduleBackfill()
             return true
         } catch {

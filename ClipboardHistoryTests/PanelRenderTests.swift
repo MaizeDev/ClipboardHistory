@@ -154,7 +154,7 @@ final class PanelRenderTests: XCTestCase {
             if i == 0 {
                 row.contentType = ClipboardContentType.image.rawValue
                 row.contentData = try XCTUnwrap(NSImage(systemSymbolName: "photo", accessibilityDescription: nil)?.tiffRepresentation)
-                row.formatsData = StoredFormats.encode([HistoryFiles.pathFormat(URL(fileURLWithPath: "/Users/demo/Desktop/非常非常非常长的路径/CleanShot 2026-12-13 at 12.36.21 PM@2x.png"))])
+                row.replaceFormats(StoredFormats.encode([HistoryFiles.pathFormat(URL(fileURLWithPath: "/Users/demo/Desktop/非常非常非常长的路径/CleanShot 2026-12-13 at 12.36.21 PM@2x.png"))]))
             }
             container.mainContext.insert(row)
             store.upsert(row)

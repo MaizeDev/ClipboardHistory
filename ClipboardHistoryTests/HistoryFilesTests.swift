@@ -13,7 +13,7 @@ final class HistoryFilesTests: XCTestCase {
         let data = try XCTUnwrap(FileURLPayload.encode(urls))
         let item = HistoryItem(contentData: data, contentType: .fileURL, isPinned: true, isFavorite: true)
         for url in urls { try Data([1]).write(to: url) }
-        item.formatsData = StoredFormats.encode(HistoryFiles.snapshots(urls))
+        item.replaceFormats(StoredFormats.encode(HistoryFiles.snapshots(urls)))
         container.mainContext.insert(item)
         try container.mainContext.save()
         let old = item.timestamp
@@ -123,7 +123,7 @@ final class HistoryFilesTests: XCTestCase {
         board.setString("retained", forType: .string)
         XCTAssertFalse(PasteService(pasteboard: board).copy(item: item, mode: .original))
         XCTAssertEqual(board.string(forType: .string), "retained")
-        item.formatsData = StoredFormats.encode(formats)
+        item.replaceFormats(StoredFormats.encode(formats))
         XCTAssertEqual(HistoryRow(item: item).copiedFileIndices, [0, 1])
         let copies = HistoryFiles.pasteURLs(for: item, directory: root)
         XCTAssertEqual(try copies.map { try String(contentsOf: $0, encoding: .utf8) }, ["a.txt", "b.txt"])
@@ -139,5 +139,30 @@ final class HistoryFilesTests: XCTestCase {
         XCTAssertNil(ScreenshotMatcher.match(data, in: root, at: Date().addingTimeInterval(60)))
         try data.write(to: root.appendingPathComponent("second.png"))
         XCTAssertNil(ScreenshotMatcher.match(data, in: root, at: .now))
+    }
+}
+
+extension HistoryFilesTests {
+    func testUnindexedExternalCopiesSurviveReloadAndUndo() throws {
+        let root = try folder()
+        let url = root.appendingPathComponent("history.store")
+        let db = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: url))
+        let bytes = Data(repeating: 14, count: 2 * 1024 * 1024)
+        let formats = StoredFormats.encode([StoredFormat(type: HistoryFiles.snapshot + "0", data: bytes)])
+        let item = HistoryItem(contentData: Data(root.appendingPathComponent("gone").path.utf8),
+                               contentType: .fileURL, formatsData: formats)
+        item.fileCopyIndex = nil
+        db.mainContext.insert(item)
+        try db.mainContext.save()
+        let manager = HistoryManager(modelContainer: db)
+        let id = item.id
+        XCTAssertNotNil(try ModelContext(db).fetch(FetchDescriptor<HistoryItem>()).first?.fileCopyIndex)
+        XCTAssertEqual(manager.store.rows.first?.copiedFileIndices, [0])
+        let removed = try XCTUnwrap(manager.delete(id: id))
+        XCTAssertTrue(manager.restore(snapshot: removed))
+        let restored = try XCTUnwrap(manager.store.item(id: id))
+        XCTAssertEqual(manager.store.rows.first?.copiedFileIndices, [0])
+        let copy = try XCTUnwrap(HistoryFiles.pasteURLs(for: restored, directory: root).first)
+        XCTAssertTrue(try Data(contentsOf: copy) == bytes)
     }
 }

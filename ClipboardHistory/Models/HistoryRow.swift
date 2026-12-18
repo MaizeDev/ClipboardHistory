@@ -52,12 +52,10 @@ struct HistoryRow: Identifiable, Equatable, Sendable {
         imageURL = metadata.first(where: { $0.type == HistoryFiles.imagePath })
             .flatMap { String(data: $0.data, encoding: .utf8) }
             .flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : nil }
-        let types = item.type == .fileURL ? StoredFormats.types(item.formatsData) : []
-        hasPreviousCopies = types.contains(HistoryFiles.previousBatch)
-        copiedFileIndices = Set(types.compactMap { type -> Int? in
-            guard type.hasPrefix(HistoryFiles.snapshot) else { return nil }
-            return Int(type.dropFirst(HistoryFiles.snapshot.count))
-        })
+        let copies = item.type == .fileURL
+            ? (HistoryFiles.Index.decode(item.fileCopyIndex) ?? HistoryFiles.Index(item.formatsData)) : nil
+        hasPreviousCopies = copies?.previous == true
+        copiedFileIndices = copies?.indices ?? []
         if item.type != .fileURL, let formatsData = item.formatsData {
             // 附加格式会改变富文本预览；摘要用于在轻量行模型中识别其变化。
             let digest = SHA256.hash(data: formatsData).prefix(8)
@@ -69,7 +67,7 @@ struct HistoryRow: Identifiable, Equatable, Sendable {
         }
         fileURLs = item.fileURLs
         // Never infer absence of a snapshot from failed decoding or a partial path payload.
-        canBeInvalid = item.type == .fileURL && item.formatsData == nil && !fileURLs.isEmpty
+        canBeInvalid = copies?.hasAttachment == false && !fileURLs.isEmpty
             && FileURLPayload.encode(fileURLs) == item.contentData
     }
 

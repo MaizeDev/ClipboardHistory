@@ -44,7 +44,12 @@ final class HistoryItem {
     /// 除主要内容之外，复制时剪贴板里的其他格式（HTML、富文本、图片等）。
     /// 旧版本保存的记录没有这项，值为 nil。
     @Attribute(.externalStorage)
-    var formatsData: Data?
+    private(set) var formatsData: Data?
+
+    func replaceFormats(_ data: Data?) {
+        formatsData = data
+        if type == .fileURL { fileCopyIndex = HistoryFiles.Index(data).encoded }
+    }
 
     /// 正负号表示有无链接，绝对值为识别规则版本。nil 或旧版本需要重新计算。
     var linkIndex: Int?
@@ -83,6 +88,7 @@ final class HistoryItem {
                 data: contentData,
                 type: contentType
             )
+        if contentType == .fileURL { fileCopyIndex = HistoryFiles.Index(formatsData).encoded }
         if supportsPlainText, let text = textContent {
             linkIndex = HistorySearch.linkIndex(for: text)
         }

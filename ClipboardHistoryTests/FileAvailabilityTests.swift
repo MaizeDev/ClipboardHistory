@@ -12,15 +12,15 @@ final class FileAvailabilityTests: XCTestCase {
         XCTAssertTrue(inspect(.missing).isInvalid)
         XCTAssertFalse(inspect(.present).isInvalid)
         XCTAssertFalse(inspect(.uncertain).isInvalid)
-        item.formatsData = StoredFormats.encode([StoredFormat(type: HistoryFiles.snapshot + "1", data: Data())])
+        item.replaceFormats(StoredFormats.encode([StoredFormat(type: HistoryFiles.snapshot + "1", data: Data())]))
         XCTAssertFalse(inspect(.missing).isInvalid)
-        item.formatsData = Data([1])
+        item.replaceFormats(Data([1]))
         XCTAssertFalse(inspect(.missing).isInvalid)
-        item.formatsData = nil
+        item.replaceFormats(nil)
         item.contentData = Data("broken".utf8)
         XCTAssertFalse(inspect(.missing).isInvalid)
         item.type = .image
-        item.formatsData = StoredFormats.encode([HistoryFiles.pathFormat(urls[0])])
+        item.replaceFormats(StoredFormats.encode([HistoryFiles.pathFormat(urls[0])]))
         XCTAssertFalse(inspect(.missing).isInvalid)
     }
 

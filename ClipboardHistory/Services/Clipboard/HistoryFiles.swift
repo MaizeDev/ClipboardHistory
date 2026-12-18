@@ -7,6 +7,30 @@ enum HistoryFiles {
     static let previousBatch = "ClipboardHistory.previous-batch"
     nonisolated static let limit = 5 * 1024 * 1024
 
+    /// The presence bit is independent of decoding success: unreadable attachments must
+    /// never make a record eligible for automatic removal.
+    struct Index: Codable {
+        let hasAttachment: Bool
+        let previous: Bool
+        let indices: Set<Int>
+
+        init(_ data: Data?) {
+            let types = StoredFormats.types(data)
+            hasAttachment = data != nil
+            previous = types.contains(previousBatch)
+            indices = Set(types.compactMap { type in
+                guard type.hasPrefix(snapshot) else { return nil }
+                return Int(type.dropFirst(snapshot.count))
+            })
+        }
+
+        var encoded: Data? { try? JSONEncoder().encode(self) }
+
+        static func decode(_ data: Data?) -> Self? {
+            data.flatMap { try? JSONDecoder().decode(Self.self, from: $0) }
+        }
+    }
+
     static func pathFormat(_ url: URL) -> StoredFormat {
         StoredFormat(type: imagePath, data: Data(url.path.utf8))
     }

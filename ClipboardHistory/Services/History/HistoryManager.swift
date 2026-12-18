@@ -152,10 +152,10 @@ final class HistoryManager {
                         guard !old.isEmpty, let marked = StoredFormats.encode(old + [
                             StoredFormat(type: HistoryFiles.previousBatch, data: Data())
                         ]) else { throw CocoaError(.fileWriteUnknown) }
-                        existingItem.formatsData = marked
+                        existingItem.replaceFormats(marked)
                     }
                 } else if existingItem.formatsData != capture.formatsData {
-                    existingItem.formatsData = capture.formatsData
+                    existingItem.replaceFormats(capture.formatsData)
                 }
 
                 try modelContext.save()
@@ -201,7 +201,7 @@ final class HistoryManager {
             guard item.type == .fileURL, types.contains(HistoryFiles.previousBatch),
                   Set(types).subtracting([HistoryFiles.previousBatch]).isSubset(of: formats.map(\.type)) else { return }
         }
-        item.formatsData = encoded
+        item.replaceFormats(encoded)
         if let source {
             item.sourceAppName = source.name
             item.sourceBundleID = source.id
