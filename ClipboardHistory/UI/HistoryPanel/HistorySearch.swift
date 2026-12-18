@@ -38,7 +38,15 @@ enum HistorySearch {
         query: String,
         fullText: (HistoryRow) -> String?
     ) -> Bool {
-        matchesMetadata(row, query: query) || fullText(row)?.localizedCaseInsensitiveContains(query) == true
+        if matchesMetadata(row, query: query) { return true }
+        guard let text = fullText(row) else { return false }
+        if text.localizedCaseInsensitiveContains(query) { return true }
+
+        // 搜索分段标识符时允许省略连字符。显式输入的连字符仍按原文匹配。
+        guard !query.dropFirst().isEmpty, !query.contains("-"),
+              text.utf8.contains(UInt8(ascii: "-")) else { return false }
+        return text.replacingOccurrences(of: "-", with: "", options: .literal)
+            .localizedCaseInsensitiveContains(query)
     }
 
     static func matchesMetadata(_ row: HistoryRow, query: String) -> Bool {

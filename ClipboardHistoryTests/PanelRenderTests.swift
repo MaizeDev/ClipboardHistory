@@ -31,6 +31,26 @@ final class PanelRenderTests: XCTestCase {
         XCTAssertEqual(store.linkFlag(for: row), true)
     }
 
+    func testSearchCanOmitHyphensInText() async throws {
+        let container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let store = HistoryStore(modelContext: container.mainContext)
+        let text = String(repeating: "例", count: 650) + " SK-12ab-34"
+        let item = HistoryItem(contentData: Data(text.utf8), contentType: .text)
+        container.mainContext.insert(item)
+        try container.mainContext.save()
+        store.upsert(item)
+        let row = try XCTUnwrap(store.rows.first)
+        for query in ["sk", "sk-12", "sk12", "sk12AB34", "-"] {
+            let ids = await HistorySearch.matchingIDs(in: store.rows, query: query, linksOnly: false, store: store)
+            XCTAssertEqual(ids, [item.id], query)
+        }
+        for other in ["sk-21", "sk-x12", "sk 12", "sk\n12", "sk_12"] {
+            XCTAssertFalse(HistorySearch.matches(row, query: "sk12") { _ in other }, other)
+        }
+        XCTAssertFalse(HistorySearch.matches(row, query: "sk-12") { _ in "sk12" })
+        XCTAssertFalse(HistorySearch.matches(row, query: "-") { _ in "sk12" })
+    }
+
     func testPendingSearchNeverChoosesUnfilteredRows() async throws {
         let container = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let store = HistoryStore(modelContext: container.mainContext)
