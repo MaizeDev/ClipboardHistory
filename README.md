@@ -27,7 +27,7 @@ Once enabled, recording saves text, rich text, images and file paths on this Mac
 
 - Click the menu bar icon or press `⇧⌘C` to toggle the panel. It uses native macOS window behavior. The history list, App grid, and text and file previews use a slim scrollbar without a track. It fades out after scrolling stops. Move the pointer to the right edge to reveal and drag it.
 - Search by content, filename or source app. Choose **App**, search for an app and click its icon or press Enter to browse its records. Use Back or Esc to return to the grid.
-- Click to preview, double-click to copy and close, or drag an item out. Right-click to copy, pin, favorite or delete. The preview button overrides your preference until the panel closes.
+- Click to preview, double-click to copy and close, or drag an item out. Right-click to copy, pin, favorite or delete. Use the star beside the search field to limit categories, source apps and searches to favorites. Reopening the panel resets the filter. The preview button overrides your preference until the panel closes.
 - Undo a single deletion within 5 seconds using Undo or `⌘Z`. Batch cleanup, automatic cleanup and clearing all history cannot be undone.
 
 | Key | Action |
@@ -64,9 +64,9 @@ If only **手动下载…** (Manual Download) appears, download the DMG from the
 
 ### Missing history after switching builds?
 
-Check the running app’s path in About. In History, open the database and backup folders in Finder. Avoid moving or replacing database files while the app is running.
+Check the running app’s path in About. History shows the estimated size of the current database and backups, their combined total, and any recognized legacy store separately. Database files may shrink later after deletion. You can open the database and backup folders in Finder. Avoid moving or replacing database files while the app is running.
 
-After migration, older builds may create a separate database at the old location. Quit the older build. If the new build detects a separate history database, choose **导入旧版历史…** in History. Import skips matching content or IDs and leaves the old store intact. If the combined history exceeds your retention limits, adjust them before retrying.
+After migration, older builds may create a separate database at the old location. Quit the older build. If the new build detects a separate history database, choose **导入旧版历史…** in History. Import skips matching content or IDs and leaves the old store intact. If the combined count exceeds your limit, choose a larger preset and confirm the lasting change. Imports above 5,000 ordinary items stop without truncation. Resolve age conflicts or more than three pins before retrying. Pins and favorites do not count toward the limit. Even with age expiry disabled, exceeding the count limit removes the oldest ordinary items.
 
 ### Can I copy an item after the original moves?
 
