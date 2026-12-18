@@ -187,7 +187,7 @@ final class PanelRenderTests: XCTestCase {
         state.prepareForNextPresentation()
         let access = RecordingAccess(defaults: defaults)
         let navigation = SettingsNavigation()
-        let settings = SettingsView(preferences: prefs, onClearHistory: { _ in }, unprotectedItemCount: { 0 }, expiredItemCount: { _ in 0 }, cleanup: cleanup, access: access, navigation: navigation)
+        let settings = SettingsView(preferences: prefs, onClearHistory: { _ in }, cleanup: cleanup, access: access, navigation: navigation)
         for page in SettingsPage.allCases {
             navigation.page = page
             try check(settings, CGSize(width: 800, height: 580), page.rawValue)
@@ -210,7 +210,6 @@ final class PanelRenderTests: XCTestCase {
             let navigation = SettingsNavigation()
             navigation.page = .about
             let settings = SettingsView(preferences: AppPreferences(), onClearHistory: { _ in },
-                                        unprotectedItemCount: { 0 }, expiredItemCount: { _ in 0 },
                                         updates: updates, navigation: navigation)
             let size = CGSize(width: 720, height: 480)
             try check(settings, size, "available-\(version)")

@@ -201,10 +201,8 @@ struct HistoryPanelContentView: View {
 
         return store.rows.first { row in
             row.id == selectedItemID
-                && (viewState.selectedAppBundleID == nil
-                    || row.sourceBundleID == viewState.selectedAppBundleID)
-                && (viewState.selectedSection == .history || row.isFavorite)
-                && viewState.selectedTypeFilter.includes(row)
+                && viewState.selectedSection.includes(row, type: viewState.selectedTypeFilter,
+                                                      app: viewState.selectedAppBundleID)
                 && (viewState.selectedTypeFilter != .link || store.linkFlag(for: row) == true)
                 && (viewState.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     || HistorySearch.matches(

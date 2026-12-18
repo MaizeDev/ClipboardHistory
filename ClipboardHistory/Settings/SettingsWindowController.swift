@@ -17,16 +17,12 @@ final class SettingsWindowController {
         access: RecordingAccess,
         cleanup: InvalidCleanup,
         preferences: AppPreferences,
-        onClearHistory: @escaping (_ includeBackups: Bool) -> Void,
-        unprotectedItemCount: @escaping () -> Int,
-        expiredItemCount: @escaping (Int) -> Int
+        onClearHistory: @escaping (_ includeBackups: Bool) -> Void
     ) {
         let hostingController = NSHostingController(
             rootView: SettingsView(
                 preferences: preferences,
                 onClearHistory: onClearHistory,
-                unprotectedItemCount: unprotectedItemCount,
-                expiredItemCount: expiredItemCount,
                 updates: updates,
                 cleanup: cleanup,
                 access: access,

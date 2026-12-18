@@ -3,7 +3,6 @@ import SwiftUI
 /// 所有尺寸/颜色集中在这里，改外观只动这个文件。
 enum SpotlightTheme {
     // 尺寸
-    static let panelWidth: CGFloat = 680
     static let panelRadius: CGFloat = 26
     static let panelPadding: CGFloat = 12
     static let rowHeight: CGFloat = 58

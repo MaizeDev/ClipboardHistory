@@ -14,13 +14,7 @@ struct SettingsView: View {
     /// 清空全部历史。参数表示是否同时删除数据库备份。
     let onClearHistory: (_ includeBackups: Bool) -> Void
 
-    /// 当前不受保护（既没固定也没收藏）的记录数量。
-    /// 用来在调低“最多保留条数”之前，告诉用户会有多少条被删除。
-    let unprotectedItemCount: () -> Int
-
-    /// 早于“保留 N 天”分界时间的普通记录数量。
-    /// 用来在设置自动删除之前，告诉用户会有多少条被删除。
-    let expiredItemCount: (Int) -> Int
+    private var historyRows: [HistoryRow] { cleanup?.manager.store.rows ?? [] }
 
     var updates = SoftwareUpdateChecker()
 
@@ -392,7 +386,7 @@ struct SettingsView: View {
             return
         }
 
-        let deletionCount = max(0, unprotectedItemCount() - newLimit)
+        let deletionCount = HistoryRetention.excess(total: HistoryRetention.ordinaryCount(historyRows), limit: newLimit)
 
         guard deletionCount > 0 else {
             preferences.maximumHistoryCount = newLimit
@@ -433,7 +427,7 @@ struct SettingsView: View {
             return
         }
 
-        let deletionCount = expiredItemCount(days)
+        let deletionCount = HistoryRetention.expiredCount(historyRows, days: days)
 
         guard deletionCount > 0 else {
             preferences.historyRetentionDays = days

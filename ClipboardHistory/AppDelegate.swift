@@ -98,12 +98,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preferences: preferences,
             onClearHistory: { [weak self] includeBackups in
                 self?.clearHistory(includingBackups: includeBackups)
-            },
-            unprotectedItemCount: { [weak self] in
-                self?.unprotectedItemCount() ?? 0
-            },
-            expiredItemCount: { [weak self] days in
-                self?.expiredItemCount(olderThanDays: days) ?? 0
             }
         )
         settingsWindowController = settingsController
@@ -364,31 +358,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.alertStyle = .warning
         alert.messageText = message
         alert.runModal()
-    }
-
-    /// 既没固定也没收藏、并且早于“保留 N 天”分界时间的记录数量。
-    /// 设置页在选择自动删除天数之前，用它告诉用户会有多少条被删除。
-    func expiredItemCount(olderThanDays days: Int) -> Int {
-        guard days > 0,
-              let rows = historyManager?.store.rows else {
-            return 0
-        }
-
-        let cutoff = HistoryManager.retentionCutoff(days: days)
-
-        return rows.filter { row in
-            !row.isPinned && !row.isFavorite && row.timestamp < cutoff
-        }.count
-    }
-
-    /// 既没固定也没收藏的记录数量。
-    /// 设置页在调低“最多保留条数”之前，用它告诉用户会有多少条被删除。
-    func unprotectedItemCount() -> Int {
-        guard let rows = historyManager?.store.rows else {
-            return 0
-        }
-
-        return rows.filter { !$0.isPinned && !$0.isFavorite }.count
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(

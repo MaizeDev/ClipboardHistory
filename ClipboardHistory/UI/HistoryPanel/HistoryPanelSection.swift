@@ -13,8 +13,13 @@ enum HistoryPanelSection: String, CaseIterable, Identifiable, Equatable {
         self
     }
 
+    func includes(_ row: HistoryRow, type: HistoryPanelTypeFilter = .all, app: String? = nil) -> Bool {
+        (self == .history || row.isFavorite) && type.includes(row)
+            && (app == nil || row.sourceBundleID == app)
+    }
+
     func rows(in rows: [HistoryRow]) -> [HistoryRow] {
-        self == .favorites ? rows.filter(\.isFavorite) : rows
+        self == .favorites ? rows.filter { includes($0) } : rows
     }
 
     var title: String {

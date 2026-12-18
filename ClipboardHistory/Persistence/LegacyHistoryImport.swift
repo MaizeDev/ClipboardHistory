@@ -17,13 +17,6 @@ enum LegacyImportError: LocalizedError {
     }
 }
 
-enum HistoryRetention {
-    static let countOptions = [
-        5, 10, 25, 50,
-        100, 250, 500, 1_000, 2_000, 5_000
-    ]
-}
-
 struct LegacyImportReview: Equatable, Identifiable {
     var id: Int { revision }
     let revision: Int
@@ -60,8 +53,8 @@ enum LegacyHistoryImport {
             hashes.insert(item.contentHash)
             return true
         }
-        let cutoff = HistoryManager.retentionCutoff(days: days)
-        var count = rows.count { !$0.isProtected }
+        let cutoff = HistoryRetention.cutoff(days: days)
+        var count = HistoryRetention.ordinaryCount(rows)
         var pins = rows.count { $0.isPinned }
         for item in additions {
             if item.isPinned { pins += 1 }

@@ -448,15 +448,6 @@ final class HistoryManager {
 
     // MARK: - Cleanup
 
-    /// “自动删除超过 N 天的记录”的分界时间。早于它的普通记录会被删除。
-    /// 设置页统计“将删除多少条”时也用这个方法，保证两边一致。
-    static func retentionCutoff(
-        days: Int,
-        now: Date = .now
-    ) -> Date {
-        now.addingTimeInterval(-Double(days) * 24 * 60 * 60)
-    }
-
     /// 清理多余和过期的普通记录（固定和收藏的永远不会被清理）。
     func cleanupIfNeeded() {
         guard initialLoadSucceeded, !limitRecoveryPending else { return }
@@ -471,7 +462,7 @@ final class HistoryManager {
             return
         }
 
-        let cutoff = Self.retentionCutoff(days: days)
+        let cutoff = HistoryRetention.cutoff(days: days)
 
         let predicate = #Predicate<HistoryItem> { item in
             item.isPinned == false
@@ -521,7 +512,8 @@ final class HistoryManager {
                 FetchDescriptor<HistoryItem>(predicate: predicate)
             )
 
-            guard totalCount > itemLimit else {
+            let excess = HistoryRetention.excess(total: totalCount, limit: itemLimit)
+            guard excess > 0 else {
                 return
             }
 
@@ -535,7 +527,7 @@ final class HistoryManager {
                     )
                 ]
             )
-            oldestDescriptor.fetchLimit = totalCount - itemLimit
+            oldestDescriptor.fetchLimit = excess
 
             let excessItems = try modelContext.fetch(oldestDescriptor)
             let deletedIDs = Set(excessItems.map(\.id))

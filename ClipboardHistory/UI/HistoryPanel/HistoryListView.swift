@@ -252,18 +252,7 @@ struct HistoryListView: View {
     // MARK: - Items
 
     private var scopedItems: [HistoryRow] {
-        let candidates: [HistoryRow]
-        switch section {
-        case .history:
-            candidates = store.rows
-        case .favorites:
-            candidates = store.rows.filter(\.isFavorite)
-        }
-
-        return candidates.filter { row in
-            (selectedAppBundleID == nil || row.sourceBundleID == selectedAppBundleID)
-                && typeFilter.includes(row)
-        }
+        store.rows.filter { section.includes($0, type: typeFilter, app: selectedAppBundleID) }
     }
 
     private var normalizedSearchQuery: String {
