@@ -26,6 +26,26 @@ final class LegacyHistoryImportTests: XCTestCase {
         }
     }
 
+    func testMigrationReusesArchiveOnlyForSameLaunchSchemaUpgrade() throws {
+        let fm = FileManager.default
+        let name = UUID().uuidString
+        let root = fm.temporaryDirectory.appendingPathComponent(name)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name); try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        let legacy = root.appendingPathComponent("default.store")
+        let app = root.appendingPathComponent("ClipboardHistory")
+        let backups = app.appendingPathComponent("Backups")
+        try seedClosedStore([HistoryItem(contentData: Data(repeating: 42, count: 2_000_000), contentType: .image)], at: legacy)
+        let store = try ModelContainerFactory.prepareStore(legacy: legacy, root: app, defaults: defaults)
+        let copies = try fm.contentsOfDirectory(at: backups, includingPropertiesForKeys: nil)
+        XCTAssertEqual(copies.count, 1)
+        XCTAssertTrue(try StoreBackup.matches(store, in: XCTUnwrap(copies.first)))
+        // A separate launch with an outstanding schema upgrade must still make a safety copy.
+        _ = try ModelContainerFactory.prepareStore(legacy: legacy, root: app, defaults: defaults)
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: backups.path).count, 2)
+    }
+
     func testOlderAppRecreatesStoreAfterMigration() async throws {
         let fm = FileManager.default
         let name = UUID().uuidString

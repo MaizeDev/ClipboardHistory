@@ -91,9 +91,16 @@ enum StoreBackup {
         for file in files {
             try fm.copyItem(at: file, to: staging.appendingPathComponent(file.lastPathComponent))
         }
-        guard try relatedItems(of: storeURL) == files, files.allSatisfy({ file in
-            fm.contentsEqual(atPath: file.path, andPath: staging.appendingPathComponent(file.lastPathComponent).path)
-        }) else { throw CocoaError(.fileReadCorruptFile) }
+        guard try relatedItems(of: storeURL) == files, try matches(storeURL, in: staging)
+        else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    nonisolated static func matches(_ store: URL, in folder: URL) throws -> Bool {
+        let original = try relatedItems(of: store)
+        let copy = try relatedItems(of: folder.appendingPathComponent(store.lastPathComponent))
+        return original.map(\.lastPathComponent) == copy.map(\.lastPathComponent) && zip(original, copy).allSatisfy {
+            FileManager.default.contentsEqual(atPath: $0.path, andPath: $1.path)
+        }
     }
 
     /// 把打不开的数据库整体移走（不删除），让 App 可以新建一个空的数据库。

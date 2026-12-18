@@ -44,11 +44,10 @@ enum ModelContainerFactory {
         let schema = Schema([HistoryItem.self])
         let storeURL: URL
         do {
-            storeURL = try HistoryStoreLocation.prepare(
+            storeURL = try prepareStore(
                 legacy: ModelConfiguration(schema: schema).url,
                 root: StoreBackup.backupsDirectory.deletingLastPathComponent(), defaults: .standard
             )
-            try backupBeforeSchemaChangeIfNeeded(storeURL: storeURL)
         } catch where StorageUsage.isOutOfSpace(error) {
             return temporaryStore(schema: schema, errorDescription: "磁盘空间不足，原库已保留。请腾出空间后重启。")
         } catch {
@@ -89,23 +88,20 @@ enum ModelContainerFactory {
 
     // MARK: - Backup
 
-    private static func backupBeforeSchemaChangeIfNeeded(storeURL: URL) throws {
-        // 没有记录过版本号的旧安装，数据库结构就是第 1 版。
-        let previousVersion = UserDefaults.standard.object(
-            forKey: schemaVersionKey
-        ) as? Int ?? 1
-
-        guard previousVersion != currentSchemaVersion,
-              StoreBackup.storeExists(at: storeURL) else {
-            return
+    static func prepareStore(legacy: URL, root: URL, defaults: UserDefaults) throws -> URL {
+        var migrationArchive: URL?
+        let store = try HistoryStoreLocation.prepare(legacy: legacy, root: root, defaults: defaults) {
+            migrationArchive = $0
         }
+        let previousVersion = defaults.object(forKey: schemaVersionKey) as? Int ?? 1
+        guard previousVersion != currentSchemaVersion, StoreBackup.storeExists(at: store) else { return store }
 
-        try StorageUsage.requireSpace(at: storeURL.deletingLastPathComponent(),
-                                      bytes: 2 * StorageUsage.storeBytes(storeURL))
-        try StoreBackup.backup(
-            storeURL: storeURL,
-            label: "schema-v\(previousVersion)-to-v\(currentSchemaVersion)"
-        )
+        // Reuse only this migration's archive, and only if the whole file group still matches.
+        if let migrationArchive, (try? StoreBackup.matches(store, in: migrationArchive)) == true { return store }
+        try StorageUsage.requireSpace(at: store.deletingLastPathComponent(), bytes: 2 * StorageUsage.storeBytes(store))
+        try StoreBackup.backup(storeURL: store, label: "schema-v\(previousVersion)-to-v\(currentSchemaVersion)",
+                               root: root.appendingPathComponent("Backups"))
+        return store
     }
 
     // MARK: - Recovery

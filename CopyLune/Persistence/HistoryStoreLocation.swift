@@ -3,7 +3,8 @@ import SQLite3
 
 /// Only the first migration can move a legacy store.
 enum HistoryStoreLocation {
-    static func prepare(legacy: URL, root: URL, defaults: UserDefaults) throws -> URL {
+    static func prepare(legacy: URL, root: URL, defaults: UserDefaults,
+                        didArchive: (URL) -> Void = { _ in }) throws -> URL {
         let fm = FileManager.default
         let backups = root.appendingPathComponent("Backups")
         let folder = root.appendingPathComponent("Store")
@@ -32,7 +33,8 @@ enum HistoryStoreLocation {
                     try StorageUsage.requireSpace(at: root, bytes: 2 * StorageUsage.storeBytes(legacy))
                     try fm.moveItem(at: pending, to: staged)
                     do {
-                        try StoreBackup.moveAside(storeURL: legacy, label: "legacy", root: backups)
+                        let archive = try StoreBackup.moveAside(storeURL: legacy, label: "legacy", root: backups)
+                        didArchive(archive)
                     } catch {
                         try? fm.removeItem(at: staged)
                         throw error
