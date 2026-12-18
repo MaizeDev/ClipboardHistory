@@ -99,7 +99,7 @@ final class HistoryManager {
         let revision = store.revision
         let limit = maximumUnpinnedItemCount()
         let days = retentionDays()
-        let records = try await LegacyHistoryImport.load(from: source, destination: storeURL)
+        let records = try await LegacyHistoryImport.load(from: source, destination: storeURL, rows: store.rows)
         try Task.checkCancellation()
         guard revision == store.revision, !modelContext.hasChanges, canImport(),
               limit == maximumUnpinnedItemCount(), days == retentionDays() else { throw LegacyImportError.changed }

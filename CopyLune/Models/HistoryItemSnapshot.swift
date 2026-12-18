@@ -24,9 +24,13 @@ nonisolated struct HistoryItemSnapshot: Identifiable, Codable, Sendable {
     let contentHash: String
     let formatsData: Data?
 
-    @MainActor init(item: HistoryItem) {
+    @MainActor init(item: HistoryItem, detachExternalData: Bool = false) {
+        // An imported snapshot must not retain a file reference into a disposable SwiftData store.
+        func owned(_ data: Data) -> Data {
+            detachExternalData ? data.withUnsafeBytes { Data($0) } : data
+        }
         id = item.id
-        contentData = item.contentData
+        contentData = owned(item.contentData)
         contentType = item.contentType
         timestamp = item.timestamp
         sourceAppName = item.sourceAppName
@@ -36,7 +40,7 @@ nonisolated struct HistoryItemSnapshot: Identifiable, Codable, Sendable {
         isFavorite = item.isFavorite
         favoritedAt = item.favoritedAt
         contentHash = item.contentHash
-        formatsData = item.formatsData
+        formatsData = item.formatsData.map(owned)
     }
 
     @MainActor func makeItem() -> HistoryItem {

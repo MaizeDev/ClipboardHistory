@@ -44,28 +44,36 @@ struct PendingImportLimit: Codable {
 }
 
 enum LegacyHistoryImport {
-    static func load(from source: URL, destination: URL) async throws -> [HistoryItemSnapshot] {
+    static func load(from source: URL, destination: URL, rows: [HistoryRow]) async throws
+        -> (items: [HistoryItemSnapshot], count: Int) {
+        var ids = Set(rows.map(\.id))
+        var hashes = Set(rows.map(\.contentHash))
+        func needsImport(_ id: UUID, _ hash: String) -> Bool {
+            guard !ids.contains(id), !hashes.contains(hash) else { return false }
+            ids.insert(id)
+            hashes.insert(hash)
+            return true
+        }
         if source.pathExtension.lowercased() == HistoryArchive.suffix {
-            return try await HistoryArchive.read(source, destination: destination)
+            let records = try await HistoryArchive.read(source, destination: destination)
+            return (records.filter { needsImport($0.id, $0.contentHash) }, records.count)
         }
         let staging = try await verifiedCopy(of: source, destination: destination)
         defer { try? FileManager.default.removeItem(at: staging) }
         let copy = staging.appendingPathComponent(source.lastPathComponent)
         let old = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: copy))
         let descriptor = FetchDescriptor<HistoryItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
-        return try old.mainContext.fetch(descriptor).map { HistoryItemSnapshot(item: $0) }
+        let records = try old.mainContext.fetch(descriptor)
+        let items = records.compactMap { item -> HistoryItemSnapshot? in
+            guard needsImport(item.id, item.contentHash) else { return nil }
+            return HistoryItemSnapshot(item: item, detachExternalData: true)
+        }
+        return (items, records.count)
     }
 
-    static func batch(records: [HistoryItemSnapshot], rows: [HistoryRow], revision: Int, limit: Int, days: Int) throws
-        -> (items: [HistoryItemSnapshot], review: LegacyImportReview) {
-        var ids = Set(rows.map(\.id))
-        var hashes = Set(rows.map(\.contentHash))
-        let additions = records.filter { item in
-            guard !ids.contains(item.id), !hashes.contains(item.contentHash) else { return false }
-            ids.insert(item.id)
-            hashes.insert(item.contentHash)
-            return true
-        }
+    static func batch(records: (items: [HistoryItemSnapshot], count: Int), rows: [HistoryRow],
+                      revision: Int, limit: Int, days: Int) throws -> (items: [HistoryItemSnapshot], review: LegacyImportReview) {
+        let additions = records.items
         let cutoff = HistoryRetention.cutoff(days: days)
         var count = HistoryRetention.ordinaryCount(rows)
         var pins = rows.count { $0.isPinned }

@@ -86,6 +86,10 @@ final class LegacyHistoryImportTests: XCTestCase {
         let item = try XCTUnwrap(saved.first { $0.id == added })
         XCTAssertTrue(item.isPinned)
         XCTAssertTrue(item.contentData == blob && item.formatsData == blob)
+        let reopened = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: current))
+        let recovered = try XCTUnwrap(reopened.mainContext.fetch(FetchDescriptor<HistoryItem>()).first { $0.id == added })
+        XCTAssertEqual(recovered.contentData, blob)
+        XCTAssertEqual(recovered.formatsData, blob)
         XCTAssertTrue(try Data(contentsOf: legacy) == original)
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: app.appendingPathComponent("Backups").path).count, 1)
     }
