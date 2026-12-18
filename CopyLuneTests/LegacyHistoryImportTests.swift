@@ -12,6 +12,20 @@ final class LegacyHistoryImportTests: XCTestCase {
         }
     }
 
+    // Keep the writer alive until its saved files have been copied. Otherwise a
+    // delayed SQLite checkpoint can change the WAL during byte verification.
+    private func seedClosedStore(_ items: [HistoryItem], at url: URL) throws {
+        let directory = url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let seed = directory.appendingPathComponent(url.lastPathComponent)
+        let writer = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: seed))
+        for item in items { writer.mainContext.insert(item) }
+        try writer.mainContext.save()
+        try withExtendedLifetime(writer) {
+            try StoreBackup.copyVerified(seed, to: url.deletingLastPathComponent())
+        }
+    }
+
     func testOlderAppRecreatesStoreAfterMigration() async throws {
         let fm = FileManager.default
         let name = UUID().uuidString
@@ -26,21 +40,15 @@ final class LegacyHistoryImportTests: XCTestCase {
         let app = root.appendingPathComponent("ClipboardHistory")
         let existing = UUID()
         let duplicate = Data("duplicate".utf8)
-        try write([HistoryItem(id: existing, contentData: duplicate, contentType: .text, isFavorite: true)], to: legacy)
+        try seedClosedStore([HistoryItem(id: existing, contentData: duplicate, contentType: .text, isFavorite: true)], at: legacy)
         let current = try HistoryStoreLocation.prepare(legacy: legacy, root: app, defaults: defaults)
         let blob = Data(repeating: 99, count: 2 * 1024 * 1024)
         let added = UUID()
-        // Seed outside the location under test. A delayed WAL checkpoint by the
-        // fixture writer must not change the source during the byte comparison.
-        let seed = root.appendingPathComponent("seed")
-        try fm.createDirectory(at: seed, withIntermediateDirectories: false)
-        let seedStore = seed.appendingPathComponent(legacy.lastPathComponent)
-        try write([
+        try seedClosedStore([
             HistoryItem(contentData: duplicate, contentType: .text),
             HistoryItem(id: existing, contentData: Data([1]), contentType: .image),
             HistoryItem(id: added, contentData: blob, contentType: .image, isPinned: true, formatsData: blob)
-        ], to: seedStore)
-        try StoreBackup.copyVerified(seedStore, to: root)
+        ], at: legacy)
         let original = try Data(contentsOf: legacy)
         XCTAssertEqual(try HistoryStoreLocation.prepare(legacy: legacy, root: app, defaults: defaults), current)
         let recognized = await LegacyHistoryImport.recognized(legacy)
