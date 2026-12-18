@@ -38,7 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             retentionDays: { [weak preferences] in
                 preferences?.historyRetentionDays ?? 0
-            }
+            },
+            saveImportLimit: preferences.saveImportLimit
         )
 
         preferences.onMaximumHistoryCountChange = { [weak manager] in

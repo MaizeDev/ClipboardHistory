@@ -9,7 +9,7 @@ import Foundation
 ///
 /// SwiftData 的模型对象被删除后就失效了，不能再读取。
 /// 所以删除之前先把所有字段复制出来，撤销时再用这份副本重新创建记录。
-struct HistoryItemSnapshot: Identifiable {
+struct HistoryItemSnapshot: Identifiable, Encodable {
 
     let id: UUID
     let contentData: Data

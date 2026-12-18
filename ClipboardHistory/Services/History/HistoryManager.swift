@@ -46,7 +46,8 @@ final class HistoryManager {
     init(
         modelContainer: ModelContainer,
         maximumUnpinnedItemCount: @escaping () -> Int = { 1_000 },
-        retentionDays: @escaping () -> Int = { 0 }
+        retentionDays: @escaping () -> Int = { 0 },
+        saveImportLimit: ((Int) -> Bool)? = nil
     ) {
         let context = modelContainer.mainContext
 
@@ -55,68 +56,79 @@ final class HistoryManager {
         self.modelContext = context
         self.maximumUnpinnedItemCount = maximumUnpinnedItemCount
         self.retentionDays = retentionDays
+        self.saveImportLimit = saveImportLimit
         self.store = HistoryStore(modelContext: context)
 
         self.initialLoadSucceeded = store.reload()
         if initialLoadSucceeded {
+            recoverLimit()
             normalizePinnedItems()
         }
     }
 
-    /// 先校验整个批次，避免导入触发保留策略，挤掉当前库中的记录。
-    func importLegacyHistory(from source: URL) async throws -> Int {
-        guard initialLoadSucceeded, let storeURL, storeURL != source else { throw LegacyImportError.unavailable }
+    private let saveImportLimit: ((Int) -> Bool)?
+    private var importing = false
+    private(set) var limitRecoveryPending = false
+
+    private func recoverLimit() {
+        guard let storeURL else { return }
+        let url = PendingImportLimit.url(for: storeURL)
+        do {
+            let data = try Data(contentsOf: url)
+            let receipt = try JSONDecoder().decode(PendingImportLimit.self, from: data)
+            if store.rows.contains(where: { $0.id == receipt.insertedID }),
+               saveImportLimit?(max(receipt.limit, maximumUnpinnedItemCount())) != true {
+                throw LegacyImportError.pending
+            }
+            try FileManager.default.removeItem(at: url)
+        } catch CocoaError.fileReadNoSuchFile { return }
+        catch { limitRecoveryPending = true }
+    }
+
+    func importLegacyHistory(
+        from source: URL, approval: (review: LegacyImportReview, limit: Int)? = nil,
+        canImport: () -> Bool = { true }
+    ) async throws -> Int {
+        guard !limitRecoveryPending else { throw LegacyImportError.pending }
+        guard !importing, initialLoadSucceeded, let storeURL, storeURL != source, canImport()
+        else { throw LegacyImportError.unavailable }
+        importing = true
+        defer { importing = false }
         let revision = store.revision
+        let limit = maximumUnpinnedItemCount()
+        let days = retentionDays()
         let staging = try await LegacyHistoryImport.verifiedCopy(of: source)
         defer { try? FileManager.default.removeItem(at: staging) }
         try Task.checkCancellation()
-        guard revision == store.revision, !modelContext.hasChanges else { throw LegacyImportError.changed }
-
-        let copy = staging.appendingPathComponent(source.lastPathComponent)
-        let old = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: copy))
-        let descriptor = FetchDescriptor<HistoryItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
-        var ids = Set(store.rows.map(\.id))
-        var hashes = Set(store.rows.map(\.contentHash))
-        let additions = try old.mainContext.fetch(descriptor).filter { item in
-            guard !ids.contains(item.id), !hashes.contains(item.contentHash) else { return false }
-            ids.insert(item.id)
-            hashes.insert(item.contentHash)
-            return true
+        guard revision == store.revision, !modelContext.hasChanges, canImport(),
+              limit == maximumUnpinnedItemCount(), days == retentionDays() else { throw LegacyImportError.changed }
+        let batch = try LegacyHistoryImport.batch(copy: staging.appendingPathComponent(source.lastPathComponent),
+                                                  rows: store.rows, revision: revision, limit: limit, days: days)
+        if let approval, approval.review != batch.review { throw LegacyImportError.changed }
+        guard let first = batch.items.first else { return 0 }
+        try Task.checkCancellation()
+        guard canImport() else { throw LegacyImportError.changed }
+        if limit >= 0 && batch.review.count > limit {
+            guard let approval, batch.review.options(from: HistoryRetention.countOptions).contains(approval.limit),
+                  saveImportLimit != nil
+            else { throw LegacyImportError.limit(batch.review) }
+            try PendingImportLimit(insertedID: first.id, limit: approval.limit).stage(for: storeURL)
         }
-        guard !additions.isEmpty else { return 0 }
-        let days = retentionDays()
-        let cutoff = Self.retentionCutoff(days: days)
-        var count = store.rows.count { !$0.isProtected }
-        var pins = store.rows.count { $0.isPinned }
-        for item in additions {
-            if item.isPinned { pins += 1 }
-            if !item.isPinned && !item.isFavorite {
-                count += 1
-                if days > 0 && item.timestamp < cutoff { throw LegacyImportError.expired }
-            }
-        }
-        let limit = maximumUnpinnedItemCount()
-        guard limit < 0 || count <= limit else { throw LegacyImportError.limit(count) }
-        guard pins <= Self.maximumPinnedItemCount else { throw LegacyImportError.pins }
-
-        // 旧库只在临时副本上打开。新库仅追加，一次保存，失败时不修改列表。
+        let imported = batch.items.map { $0.makeItem() }
         do {
-            var imported: [HistoryItem] = []
-            for item in additions {
-                guard item.type != .unknown,
-                      item.contentHash == HistoryItem.generateContentHash(data: item.contentData, type: item.type)
-                else { throw LegacyImportError.unavailable }
-                let inserted = HistoryItemSnapshot(item: item).makeItem()
-                modelContext.insert(inserted)
-                imported.append(inserted)
-            }
+            for item in imported { modelContext.insert(item) }
             try modelContext.save()
-            store.appendImported(imported)
-            return imported.count
         } catch {
             modelContext.rollback()
+            if approval != nil { try? FileManager.default.removeItem(at: PendingImportLimit.url(for: storeURL)) }
             throw error
         }
+        store.appendImported(imported)
+        if approval != nil {
+            recoverLimit()
+            if limitRecoveryPending { throw LegacyImportError.pending }
+        }
+        return imported.count
     }
 
     // MARK: - Add
@@ -447,7 +459,7 @@ final class HistoryManager {
 
     /// 清理多余和过期的普通记录（固定和收藏的永远不会被清理）。
     func cleanupIfNeeded() {
-        guard initialLoadSucceeded else { return }
+        guard initialLoadSucceeded, !limitRecoveryPending else { return }
         removeExpiredItems()
         removeItemsOverLimit()
     }

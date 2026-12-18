@@ -76,7 +76,7 @@ final class LegacyHistoryImportTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: legacy), Data([1, 2, 3]))
         try fm.removeItem(at: legacy)
         try write([HistoryItem(contentData: Data([2]), contentType: .text, timestamp: .distantPast)], to: legacy)
-        do { _ = try await manager.importLegacyHistory(from: legacy); XCTFail() } catch LegacyImportError.limit(2) {}
+        do { _ = try await manager.importLegacyHistory(from: legacy); XCTFail() } catch LegacyImportError.limit(let review) { XCTAssertEqual(review.count, 2) }
         limit = 2
         days = 7
         do { _ = try await manager.importLegacyHistory(from: legacy); XCTFail() } catch LegacyImportError.expired {}
@@ -110,5 +110,69 @@ final class LegacyHistoryImportTests: XCTestCase {
         let temporary = HistoryManager(modelContainer: memory)
         XCTAssertNil(temporary.storeURL)
         do { _ = try await temporary.importLegacyHistory(from: legacy); XCTFail() } catch LegacyImportError.unavailable {}
+    }
+}
+
+extension LegacyHistoryImportTests {
+    func testOverflowConfirmationAndInterruptedPreferences() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("legacy.store")
+        let target = root.appendingPathComponent("main.store")
+        let db = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: target))
+        try write((0..<8).map { HistoryItem(contentData: Data([$0]), contentType: .text) }, to: source)
+        var limit = 5
+        let manager = HistoryManager(modelContainer: db, maximumUnpinnedItemCount: { limit }, saveImportLimit: { _ in false })
+        let review: LegacyImportReview
+        do { _ = try await manager.importLegacyHistory(from: source); return XCTFail() }
+        catch LegacyImportError.limit(let batch) { review = batch }
+        XCTAssertEqual(review.count - review.limit, 3)
+        XCTAssertEqual(review.options(from: AppPreferences.historyCountOptions).first, 10)
+        XCTAssertEqual(limit, 5)
+        XCTAssertTrue(manager.store.rows.isEmpty)
+        limit = 10
+        do { _ = try await manager.importLegacyHistory(from: source, approval: (review, 10)); XCTFail() }
+        catch LegacyImportError.changed {}
+        limit = 5
+        do { _ = try await manager.importLegacyHistory(from: source, approval: (review, 10)); XCTFail() }
+        catch LegacyImportError.pending {}
+        manager.cleanupIfNeeded()
+        XCTAssertEqual(manager.store.rows.count, 8)
+        let reopened = HistoryManager(modelContainer: db, maximumUnpinnedItemCount: { limit }, saveImportLimit: {
+            limit = $0; return true
+        })
+        reopened.cleanupIfNeeded()
+        XCTAssertEqual(limit, 10)
+        XCTAssertEqual(reopened.store.rows.count, 8)
+        let again = try await reopened.importLegacyHistory(from: source)
+        XCTAssertEqual(again, 0)
+        XCTAssertFalse(fm.fileExists(atPath: PendingImportLimit.url(for: target).path))
+        try PendingImportLimit(insertedID: UUID(), limit: 25).stage(for: target)
+        _ = HistoryManager(modelContainer: db, saveImportLimit: { _ in XCTFail(); return false })
+        XCTAssertFalse(fm.fileExists(atPath: PendingImportLimit.url(for: target).path))
+    }
+
+    func testAvailablePresetsAndRejectedConcurrentImport() async throws {
+        func options(_ count: Int) -> [Int] {
+            LegacyImportReview(revision: 0, limit: 1000, days: 0, count: count, fingerprint: Data())
+                .options(from: AppPreferences.historyCountOptions)
+        }
+        XCTAssertEqual(options(1003), [2000, 5000])
+        XCTAssertTrue(options(5001).isEmpty)
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("legacy.store")
+        let db = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: root.appendingPathComponent("main.store")))
+        try write([HistoryItem(contentData: Data([1]), contentType: .text)], to: source)
+        let manager = HistoryManager(modelContainer: db)
+        let first = Task { try await manager.importLegacyHistory(from: source) }
+        await Task.yield()
+        do { _ = try await manager.importLegacyHistory(from: source) } catch LegacyImportError.unavailable {}
+        do { _ = try await first.value } catch LegacyImportError.unavailable {}
+        XCTAssertEqual(manager.store.rows.count, 1)
     }
 }

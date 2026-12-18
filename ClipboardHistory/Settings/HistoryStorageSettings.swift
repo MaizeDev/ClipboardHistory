@@ -9,6 +9,7 @@ struct HistoryStorageSettings: View {
 
     var body: some View {
         Section {
+            if manager.limitRecoveryPending { Text(LegacyImportError.pending.localizedDescription) }
             if let storeURL = manager.storeURL {
                 folderRow("历史数据库", folder: storeURL.deletingLastPathComponent())
             } else {

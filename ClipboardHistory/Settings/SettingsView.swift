@@ -295,7 +295,7 @@ struct SettingsView: View {
                 }
             }
         } header: { Text("保留策略") } footer: {
-            Text("固定和收藏的记录不计入上限，也不会被自动清理。历史记录以明文保存在这台 Mac 上。")
+            Text("超过条数会自动删除最旧的普通记录。固定和收藏的记录不计入上限，也不会被自动清理。历史记录以明文保存在这台 Mac 上。")
         }
         if let cleanup {
             HistoryStorageSettings(manager: cleanup.manager)

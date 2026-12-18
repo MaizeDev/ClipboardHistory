@@ -26,10 +26,7 @@ enum PanelPreviewMode: String, CaseIterable {
 @MainActor
 final class AppPreferences {
 
-    static let historyCountOptions = [
-        5, 10, 25, 50,
-        100, 250, 500, 1_000, 2_000, 5_000
-    ]
+    static let historyCountOptions = HistoryRetention.countOptions
 
     /// 自动删除旧记录的天数选项。0 表示永不自动删除。
     static let retentionDayOptions = [0, 1, 7, 30, 90]
@@ -87,6 +84,16 @@ final class AppPreferences {
         }
     }
 
+    private var applyingImport = false
+
+    func saveImportLimit(_ limit: Int) -> Bool {
+        guard Self.historyCountOptions.contains(limit) else { return false }
+        applyingImport = true
+        defer { applyingImport = false }
+        maximumHistoryCount = limit
+        return defaults.synchronize() && defaults.integer(forKey: Key.maximumHistoryCount) == limit
+    }
+
     var maximumHistoryCount: Int {
         didSet {
             guard oldValue != maximumHistoryCount else {
@@ -94,7 +101,7 @@ final class AppPreferences {
             }
 
             defaults.set(maximumHistoryCount, forKey: Key.maximumHistoryCount)
-            onMaximumHistoryCountChange?()
+            if !applyingImport { onMaximumHistoryCountChange?() }
         }
     }
 
