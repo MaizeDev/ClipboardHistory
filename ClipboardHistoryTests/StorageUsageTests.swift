@@ -1,6 +1,7 @@
 import XCTest
 @testable import ClipboardHistory
 
+@MainActor
 final class StorageUsageTests: XCTestCase {
     func testLogicalSizesAndCopySafety() async throws {
         let fm = FileManager.default

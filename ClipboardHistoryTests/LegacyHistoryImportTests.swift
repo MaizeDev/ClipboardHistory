@@ -30,11 +30,17 @@ final class LegacyHistoryImportTests: XCTestCase {
         let current = try HistoryStoreLocation.prepare(legacy: legacy, root: app, defaults: defaults)
         let blob = Data(repeating: 99, count: 2 * 1024 * 1024)
         let added = UUID()
+        // Seed outside the location under test. A delayed WAL checkpoint by the
+        // fixture writer must not change the source during the byte comparison.
+        let seed = root.appendingPathComponent("seed")
+        try fm.createDirectory(at: seed, withIntermediateDirectories: false)
+        let seedStore = seed.appendingPathComponent(legacy.lastPathComponent)
         try write([
             HistoryItem(contentData: duplicate, contentType: .text),
             HistoryItem(id: existing, contentData: Data([1]), contentType: .image),
             HistoryItem(id: added, contentData: blob, contentType: .image, isPinned: true, formatsData: blob)
-        ], to: legacy)
+        ], to: seedStore)
+        try StoreBackup.copyVerified(seedStore, to: root)
         let original = try Data(contentsOf: legacy)
         XCTAssertEqual(try HistoryStoreLocation.prepare(legacy: legacy, root: app, defaults: defaults), current)
         let recognized = await LegacyHistoryImport.recognized(legacy)
