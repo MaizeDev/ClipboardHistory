@@ -297,6 +297,9 @@ struct SettingsView: View {
         } header: { Text("保留策略") } footer: {
             Text("固定和收藏的记录不计入上限，也不会被自动清理。历史记录以明文保存在这台 Mac 上。")
         }
+        if let cleanup {
+            HistoryStorageSettings(manager: cleanup.manager)
+        }
         Section {
             LabeledContent("整理失效文件或清空历史") {
                 Button("前往清理") { navigation.page = .cleanup }

@@ -35,6 +35,7 @@ final class HistoryManager {
     /// 界面读取历史记录的数据来源。
     let store: HistoryStore
     let initialLoadSucceeded: Bool
+    let storeURL: URL?
 
     private let modelContext: ModelContext
     private let maximumUnpinnedItemCount: () -> Int
@@ -49,6 +50,8 @@ final class HistoryManager {
     ) {
         let context = modelContainer.mainContext
 
+        let configuration = modelContainer.configurations.first
+        self.storeURL = configuration?.isStoredInMemoryOnly == false ? configuration?.url : nil
         self.modelContext = context
         self.maximumUnpinnedItemCount = maximumUnpinnedItemCount
         self.retentionDays = retentionDays

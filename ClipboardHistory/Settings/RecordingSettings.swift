@@ -15,7 +15,7 @@ struct RecordingSettings: View {
             LabeledContent("系统剪贴板访问", value: access.policyTitle)
         } header: { Text("记录与访问") } footer: {
             if access.state != .started {
-                Text("开始记录后，复制的文字、图片和文件路径会以明文保存在这台 Mac 上。可在下方选择忽略的应用。")
+                Text("开始记录后，复制的文字、图片和文件路径会以明文保存在这台 Mac 上。可在“历史记录”中查看存放位置，在下方选择忽略的应用。")
             }
             switch access.policy {
             case .alwaysDeny:

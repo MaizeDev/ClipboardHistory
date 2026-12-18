@@ -14,6 +14,9 @@ struct AboutSettingsView: View {
                     Text("ClipboardHistory").font(.title.bold())
                     Text("版本 \(updates.currentVersion)（\(build)）")
                         .foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(verbatim: (Bundle.main.bundlePath as NSString).abbreviatingWithTildeInPath)
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        .help(Bundle.main.bundlePath).textSelection(.enabled)
                 }
             }
             .padding(.vertical, 4)
