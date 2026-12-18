@@ -52,3 +52,42 @@ final class HistoryArchiveTests: XCTestCase {
         XCTAssertEqual(repeatReview.additions, 0)
     }
 }
+
+extension HistoryArchiveTests {
+    func testBackupSummaryMatchesReviewAndSuppressesRepeatReminders() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let folder = root.appendingPathComponent("Backups")
+        let store = root.appendingPathComponent("default.store")
+        let db = try database(store)
+        let sameID = UUID()
+        db.mainContext.insert(HistoryItem(id: sameID, contentData: Data([88]), contentType: .text))
+        for n in UInt8(0)...10 { db.mainContext.insert(HistoryItem(contentData: Data([n]), contentType: .text)) }
+        try db.mainContext.save()
+        let backup = try withExtendedLifetime(db) { try StoreBackup.backup(storeURL: store, label: "legacy", root: folder) }
+        let target = try database(root.appendingPathComponent("new.store"))
+        target.mainContext.insert(HistoryItem(id: sameID, contentData: Data([99]), contentType: .text))
+        target.mainContext.insert(HistoryItem(contentData: Data([0]), contentType: .text))
+        try target.mainContext.save()
+        let manager = HistoryManager(modelContainer: target)
+        try fm.createDirectory(at: folder.appendingPathComponent("broken"), withIntermediateDirectories: false)
+        try fm.createSymbolicLink(at: folder.appendingPathComponent("link"), withDestinationURL: backup)
+        let entries = try await BackupIndex.scan(in: folder, rows: manager.store.rows)
+        XCTAssertEqual(entries.count, 2)
+        XCTAssertEqual(entries.filter { $0.count == nil }.count, 1)
+        let entry = try XCTUnwrap(BackupIndex.reminder(in: entries, current: 2, seen: []))
+        XCTAssertEqual(entry.reason, "旧库迁移")
+        XCTAssertEqual(entry.count, 12)
+        XCTAssertEqual(entry.additions, 10)
+        XCTAssertNil(BackupIndex.reminder(in: entries, current: 2, seen: [entry.id]))
+        XCTAssertNil(BackupIndex.reminder(in: entries, current: 12, seen: []))
+        let batch = try await manager.reviewImport(from: entry.source)
+        XCTAssertEqual(batch.additions, entry.additions)
+        let inserted = try await manager.importLegacyHistory(from: entry.source, approval: (batch, batch.limit))
+        XCTAssertEqual(inserted, 10)
+        let updated = try await BackupIndex.scan(in: folder, rows: manager.store.rows)
+        XCTAssertTrue(updated.allSatisfy { $0.additions == 0 })
+    }
+}

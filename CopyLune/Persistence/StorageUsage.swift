@@ -46,14 +46,7 @@ nonisolated struct StorageUsage: Sendable {
         var count: Int?
         var backup: Int64?
         do {
-            let values = try backups.resourceValues(forKeys: [.isSymbolicLinkKey])
-            guard values.isSymbolicLink != true else { throw CocoaError(.fileReadUnknown) }
-            let children = try FileManager.default.contentsOfDirectory(at: backups, includingPropertiesForKeys: nil)
-            count = try children.filter {
-                guard !$0.lastPathComponent.hasPrefix(".") else { return false }
-                let values = try $0.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-                return values.isDirectory == true && values.isSymbolicLink != true
-            }.count
+            count = try BackupIndex.folders(in: backups).count
             backup = try scan.bytes(backups)
         } catch CocoaError.fileReadNoSuchFile { count = 0; backup = 0 }
         catch { backup = nil }

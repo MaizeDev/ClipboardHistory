@@ -186,7 +186,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             presentPersistenceIssue(issue)
         } else if !manager.initialLoadSucceeded {
             presentHistoryReadFailure()
+        } else if access.state == .started {
+            Task { [weak self] in await self?.checkBackups(manager) }
         }
+    }
+
+    private func checkBackups(_ manager: HistoryManager) async {
+        let revision = manager.store.revision
+        let rows = manager.store.rows
+        let defaults = UserDefaults.standard
+        guard let backups = try? await BackupIndex.scan(in: StoreBackup.backupsDirectory, rows: rows),
+              revision == manager.store.revision, NSApp.modalWindow == nil,
+              let candidate = BackupIndex.reminder(in: backups, current: rows.count,
+                                                    seen: defaults.stringArray(forKey: BackupIndex.reminderKey) ?? [])
+        else { return }
+        defaults.set(backups.map(\.id), forKey: BackupIndex.reminderKey)
+        let alert = NSAlert()
+        alert.messageText = "自动备份中有更多历史记录"
+        alert.informativeText = "当前有 \(rows.count) 条记录。一份备份中另有 \(candidate.additions) 条，可能包含已删除的内容。你可以在偏好设置中检查后再决定是否合并。"
+        alert.addButton(withTitle: "查看历史记录设置")
+        alert.addButton(withTitle: "暂不处理")
+        if alert.runModal() == .alertFirstButtonReturn { openSettings(page: .history) }
     }
 
     private func startMonitoring() {
@@ -348,6 +368,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         historyPanel?.clearUndoHistory()
 
         guard includingBackups else {
+            // Deliberate clearing must not look like data loss on the next launch.
+            if let folders = try? BackupIndex.folders(in: StoreBackup.backupsDirectory) {
+                UserDefaults.standard.set(folders.map(\.lastPathComponent), forKey: BackupIndex.reminderKey)
+            }
             return
         }
 

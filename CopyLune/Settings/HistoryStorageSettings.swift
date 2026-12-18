@@ -4,6 +4,7 @@ import SwiftUI
 struct HistoryStorageSettings: View {
     let manager: HistoryManager
     @State private var usage: StorageUsage?
+    @State private var backups: [BackupIndex]?
     @State private var activation = 0
     @State private var openFailed = false
     private struct Refresh: Equatable { let activation: Int; let revision: Int }
@@ -39,7 +40,10 @@ struct HistoryStorageSettings: View {
             guard !Task.isCancelled else { return }
             let result = await StorageUsage.measure(store: store, backups: StoreBackup.backupsDirectory,
                                                     source: LegacyHistoryImport.source)
-            if !Task.isCancelled { usage = result }
+            guard !Task.isCancelled else { return }
+            usage = result
+            let entries = try? await BackupIndex.scan(in: StoreBackup.backupsDirectory, rows: manager.store.rows)
+            if !Task.isCancelled { backups = entries ?? [] }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             activation &+= 1
@@ -47,9 +51,7 @@ struct HistoryStorageSettings: View {
         .alert("无法打开文件夹", isPresented: $openFailed) {
             Button("好") {}
         }
-        if manager.initialLoadSucceeded, usage?.recognizedLegacy == true {
-            LegacyImportSettings(manager: manager, source: LegacyHistoryImport.source)
-        }
+        BackupSettings(manager: manager, recognizedLegacy: usage?.recognizedLegacy == true, backups: backups)
     }
 
     private func folderRow(_ title: String, folder: URL) -> some View {

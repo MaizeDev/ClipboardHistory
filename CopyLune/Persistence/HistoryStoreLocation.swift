@@ -53,6 +53,10 @@ enum HistoryStoreLocation {
 
     /// Inspect a disposable copy: SQLite may create shared memory even for a read-only WAL connection.
     nonisolated static func belongsToHistory(_ url: URL, root: URL) throws -> Bool {
+        try withProbe(url, root: root) { isHistoryCopy($0) } ?? false
+    }
+
+    nonisolated static func withProbe<T>(_ url: URL, root: URL, inspect: (URL) throws -> T) throws -> T? {
         let fm = FileManager.default
         let probe = root.appendingPathComponent(".probe-" + UUID().uuidString)
         try fm.createDirectory(at: probe, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -62,10 +66,10 @@ enum HistoryStoreLocation {
             let file = URL(fileURLWithPath: url.path + suffix)
             guard fm.fileExists(atPath: file.path) else { continue }
             let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-            guard values.isRegularFile == true, values.isSymbolicLink != true else { return false }
+            guard values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
             try fm.copyItem(at: file, to: URL(fileURLWithPath: copy.path + suffix))
         }
-        return isHistoryCopy(copy)
+        return try inspect(copy)
     }
 
     nonisolated static func isHistoryCopy(_ copy: URL) -> Bool {
