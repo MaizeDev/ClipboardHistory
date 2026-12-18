@@ -176,3 +176,52 @@ extension LegacyHistoryImportTests {
         XCTAssertEqual(manager.store.rows.count, 1)
     }
 }
+
+extension LegacyHistoryImportTests {
+    func testConfirmRechecksSourceDestinationAndPreferenceWrite() async throws {
+        let name = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: name)
+        }
+        let source = root.appendingPathComponent("legacy.store")
+        let dest = root.appendingPathComponent("main.store")
+        let db = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: dest))
+        let prefs = AppPreferences(defaults: defaults)
+        prefs.maximumHistoryCount = 5
+        prefs.onMaximumHistoryCountChange = { XCTFail("Must not trigger automatic cleanup") }
+        let manager = HistoryManager(modelContainer: db, maximumUnpinnedItemCount: { prefs.maximumHistoryCount },
+                                     saveImportLimit: prefs.saveImportLimit)
+        try write((0..<6).map { HistoryItem(contentData: Data([$0]), contentType: .text) }, to: source)
+        func request() async throws -> LegacyImportReview {
+            do { _ = try await manager.importLegacyHistory(from: source) }
+            catch LegacyImportError.limit(let batch) { return batch }
+            throw LegacyImportError.unavailable
+        }
+        let original = try await request()
+        try write([HistoryItem(contentData: Data([6]), contentType: .text)], to: source)
+        do { _ = try await manager.importLegacyHistory(from: source, approval: (original, 10)); XCTFail() }
+        catch LegacyImportError.changed {}
+        let second = try await request()
+        let value = Data([7])
+        manager.add(capture: ClipboardCapture(contentData: value, contentType: .text, sourceAppName: "",
+            sourceBundleID: "", contentHash: HistoryItem.generateContentHash(data: value, type: .text),
+            formatsData: nil, capturedAt: .now))
+        do { _ = try await manager.importLegacyHistory(from: source, approval: (second, 10)); XCTFail() }
+        catch LegacyImportError.changed {}
+        let final = try await request()
+        XCTAssertEqual(final.count, 8)
+        let cancelled = Task { try await manager.importLegacyHistory(from: source, approval: (final, 10)) }
+        cancelled.cancel()
+        do { _ = try await cancelled.value; XCTFail() } catch is CancellationError {}
+        XCTAssertEqual(prefs.maximumHistoryCount, 5)
+        XCTAssertEqual(manager.store.rows.count, 1)
+        let count = try await manager.importLegacyHistory(from: source, approval: (final, 10))
+        XCTAssertEqual(count, 7)
+        XCTAssertEqual(AppPreferences(defaults: defaults).maximumHistoryCount, 10)
+        XCTAssertEqual(manager.store.rows.count, 8)
+    }
+}
