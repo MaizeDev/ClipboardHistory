@@ -85,10 +85,12 @@ final class HistoryManager {
         catch { limitRecoveryPending = true }
     }
 
-    func importLegacyHistory(
-        from source: URL, approval: (review: LegacyImportReview, limit: Int)? = nil,
-        canImport: () -> Bool = { true }
-    ) async throws -> Int {
+    func reviewImport(from source: URL) async throws -> LegacyImportReview {
+        try await prepareImport(from: source, canImport: { true }).review
+    }
+
+    private func prepareImport(from source: URL, canImport: () -> Bool) async throws
+        -> (items: [HistoryItemSnapshot], review: LegacyImportReview) {
         guard !limitRecoveryPending else { throw LegacyImportError.pending }
         guard !importing, initialLoadSucceeded, let storeURL, storeURL != source, canImport()
         else { throw LegacyImportError.unavailable }
@@ -97,13 +99,22 @@ final class HistoryManager {
         let revision = store.revision
         let limit = maximumUnpinnedItemCount()
         let days = retentionDays()
-        let staging = try await LegacyHistoryImport.verifiedCopy(of: source, destination: storeURL)
-        defer { try? FileManager.default.removeItem(at: staging) }
+        let records = try await LegacyHistoryImport.load(from: source, destination: storeURL)
         try Task.checkCancellation()
         guard revision == store.revision, !modelContext.hasChanges, canImport(),
               limit == maximumUnpinnedItemCount(), days == retentionDays() else { throw LegacyImportError.changed }
-        let batch = try LegacyHistoryImport.batch(copy: staging.appendingPathComponent(source.lastPathComponent),
-                                                  rows: store.rows, revision: revision, limit: limit, days: days)
+        return try LegacyHistoryImport.batch(records: records, rows: store.rows, revision: revision, limit: limit, days: days)
+    }
+
+    func importLegacyHistory(
+        from source: URL, approval: (review: LegacyImportReview, limit: Int)? = nil,
+        canImport: () -> Bool = { true }
+    ) async throws -> Int {
+        let batch = try await prepareImport(from: source, canImport: canImport)
+        guard let storeURL, batch.review.revision == store.revision, !modelContext.hasChanges,
+              batch.review.limit == maximumUnpinnedItemCount(), batch.review.days == retentionDays()
+        else { throw LegacyImportError.changed }
+        let limit = batch.review.limit
         if let approval, approval.review != batch.review { throw LegacyImportError.changed }
         guard let first = batch.items.first else { return 0 }
         try Task.checkCancellation()

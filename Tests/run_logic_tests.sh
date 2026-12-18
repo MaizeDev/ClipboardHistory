@@ -7,7 +7,7 @@ trap 'rm -f "$work_dir/logic-tests"; rmdir "$work_dir"' EXIT
 
 swiftc -parse-as-library -default-isolation MainActor \
   CopyLune/Models/{FileURLPayload,HistoryItem,HistoryItem+Content,HistoryItemSnapshot,HistoryRow,StoredFormat}.swift \
-  CopyLune/Persistence/{HistoryStoreLocation,LegacyHistoryImport,StoreBackup,StorageUsage}.swift \
+  CopyLune/Persistence/{HistoryArchive,HistoryStoreLocation,LegacyHistoryImport,StoreBackup,StorageUsage}.swift \
   CopyLune/Settings/RecordingAccess.swift \
   CopyLune/Services/History/{HistoryManager,HistoryStore,HistoryRetention}.swift \
   CopyLune/Services/Clipboard/{ClipboardMonitor,ScreenshotSource,HistoryFiles,ClipboardImageFile}.swift \

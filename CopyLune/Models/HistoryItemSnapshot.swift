@@ -9,7 +9,7 @@ import Foundation
 ///
 /// SwiftData 的模型对象被删除后就失效了，不能再读取。
 /// 所以删除之前先把所有字段复制出来，撤销时再用这份副本重新创建记录。
-struct HistoryItemSnapshot: Identifiable, Encodable {
+nonisolated struct HistoryItemSnapshot: Identifiable, Codable, Sendable {
 
     let id: UUID
     let contentData: Data
@@ -24,7 +24,7 @@ struct HistoryItemSnapshot: Identifiable, Encodable {
     let contentHash: String
     let formatsData: Data?
 
-    init(item: HistoryItem) {
+    @MainActor init(item: HistoryItem) {
         id = item.id
         contentData = item.contentData
         contentType = item.contentType
@@ -39,7 +39,7 @@ struct HistoryItemSnapshot: Identifiable, Encodable {
         formatsData = item.formatsData
     }
 
-    func makeItem() -> HistoryItem {
+    @MainActor func makeItem() -> HistoryItem {
         HistoryItem(
             id: id,
             contentData: contentData,

@@ -7,9 +7,9 @@ enum LegacyImportError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unavailable: "无法验证旧版记录，请保留原文件。"
+        case .unavailable: "无法验证导入文件，请保留原文件。"
         case .changed: "历史或保留策略已变化，请重新确认导入。"
-        case .expired: "部分旧版记录已超过保留期限，请先调整“自动删除旧记录”设置。"
+        case .expired: "部分记录已超过保留期限，请先调整“自动删除旧记录”设置。"
         case .pins: "导入后会超过 3 条固定记录，请先减少固定记录。"
         case .limit: "导入后将超过普通记录上限。"
         case .pending: "保留设置未能保存，已暂停自动清理。请检查磁盘空间并重启。"
@@ -24,6 +24,9 @@ struct LegacyImportReview: Equatable, Identifiable {
     let days: Int
     let count: Int
     let fingerprint: Data
+
+    var additions = 0
+    var sourceCount = 0
 
     func options(from presets: [Int]) -> [Int] { presets.filter { $0 >= count } }
 }
@@ -41,13 +44,23 @@ struct PendingImportLimit: Codable {
 }
 
 enum LegacyHistoryImport {
-    static func batch(copy: URL, rows: [HistoryRow], revision: Int, limit: Int, days: Int) throws
-        -> (items: [HistoryItemSnapshot], review: LegacyImportReview) {
+    static func load(from source: URL, destination: URL) async throws -> [HistoryItemSnapshot] {
+        if source.pathExtension.lowercased() == HistoryArchive.suffix {
+            return try await HistoryArchive.read(source, destination: destination)
+        }
+        let staging = try await verifiedCopy(of: source, destination: destination)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let copy = staging.appendingPathComponent(source.lastPathComponent)
         let old = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: copy))
         let descriptor = FetchDescriptor<HistoryItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
+        return try old.mainContext.fetch(descriptor).map { HistoryItemSnapshot(item: $0) }
+    }
+
+    static func batch(records: [HistoryItemSnapshot], rows: [HistoryRow], revision: Int, limit: Int, days: Int) throws
+        -> (items: [HistoryItemSnapshot], review: LegacyImportReview) {
         var ids = Set(rows.map(\.id))
         var hashes = Set(rows.map(\.contentHash))
-        let additions = try old.mainContext.fetch(descriptor).filter { item in
+        let additions = records.filter { item in
             guard !ids.contains(item.id), !hashes.contains(item.contentHash) else { return false }
             ids.insert(item.id)
             hashes.insert(item.contentHash)
@@ -66,16 +79,15 @@ enum LegacyHistoryImport {
         guard pins <= HistoryManager.maximumPinnedItemCount else { throw LegacyImportError.pins }
 
         var digest = SHA256()
-        let items = try additions.map { item in
-            guard item.type != .unknown,
-                  item.contentHash == HistoryItem.generateContentHash(data: item.contentData, type: item.type)
+        for item in additions {
+            guard let type = ClipboardContentType(rawValue: item.contentType), type != .unknown,
+                  item.contentHash == HistoryItem.generateContentHash(data: item.contentData, type: type)
             else { throw LegacyImportError.unavailable }
-            let snapshot = HistoryItemSnapshot(item: item)
-            digest.update(data: try PropertyListEncoder().encode(snapshot))
-            return snapshot
+            digest.update(data: try PropertyListEncoder().encode(item))
         }
-        return (items, LegacyImportReview(revision: revision, limit: limit, days: days,
-                                          count: count, fingerprint: Data(digest.finalize())))
+        return (additions, LegacyImportReview(revision: revision, limit: limit, days: days,
+                                              count: count, fingerprint: Data(digest.finalize()),
+                                              additions: additions.count, sourceCount: records.count))
     }
 
     static var source: URL { ModelConfiguration(schema: Schema([HistoryItem.self])).url }
