@@ -120,6 +120,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
 
+        preferences.onAppIconChange = { [weak self] icon in
+            self?.statusBarController?.applyAppIcon(icon)
+        }
+        statusBarController?.applyAppIcon(preferences.appIcon)
+
         updates.onReminder = { [weak self] title in
             self?.statusBarController?.setUpdateReminder(title)
         }

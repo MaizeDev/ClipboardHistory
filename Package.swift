@@ -11,7 +11,8 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "CopyLune", dependencies: ["KeyboardShortcuts"],
-            path: "CopyLune", exclude: ["Assets.xcassets", "zh-Hans.lproj"],
+            path: "CopyLune", exclude: ["zh-Hans.lproj"],
+            resources: [.copy("Assets.xcassets")],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
         .testTarget(name: "CopyLuneTests", dependencies: ["CopyLune"], path: "CopyLuneTests")

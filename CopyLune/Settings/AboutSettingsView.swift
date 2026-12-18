@@ -2,13 +2,14 @@ import SwiftUI
 
 struct AboutSettingsView: View {
     @Bindable var updates: SoftwareUpdateChecker
+    let appIcon: AppIcon
     private let project = SoftwareUpdateChecker.project
     private let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
 
     var body: some View {
         Section {
             HStack(spacing: 14) {
-                Image(nsImage: NSApp.applicationIconImage)
+                Image(nsImage: appIcon.image ?? NSApp.applicationIconImage)
                     .resizable().frame(width: 76, height: 76).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     Text("贴月 CopyLune").font(.title.bold())

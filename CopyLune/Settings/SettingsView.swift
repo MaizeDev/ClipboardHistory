@@ -65,7 +65,7 @@ struct SettingsView: View {
                     case .cleanup: cleanupSettings
                     case .files: fileSettings
                     case .privacy: privacySettings
-                    case .about: AboutSettingsView(updates: updates)
+                    case .about: AboutSettingsView(updates: updates, appIcon: preferences.appIcon)
                     }
                 }
                 .id(navigation.page)
@@ -202,6 +202,8 @@ struct SettingsView: View {
         } header: { Text("复制与拖放") } footer: {
             Text("按 Enter、双击或拖出时使用此方式。图片和文件始终按原样复制。")
         }
+
+        AppIconPicker(selection: $preferences.appIcon)
 
         Section("面板外观") {
             Toggle(isOn: $preferences.useGlass) {

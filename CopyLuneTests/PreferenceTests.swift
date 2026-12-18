@@ -3,6 +3,29 @@ import XCTest
 
 @MainActor
 final class PreferenceTests: XCTestCase {
+    func testIconChoicesPersistAndUnknownValuesFallBack() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let prefs = AppPreferences(defaults: defaults)
+        XCTAssertEqual(prefs.appIcon, .luneBlue)
+        var changes: [AppIcon] = []
+        prefs.onAppIconChange = { changes.append($0) }
+        for icon in AppIcon.allCases {
+            XCTAssertNotNil(icon.image)
+            prefs.appIcon = icon
+            XCTAssertEqual(AppPreferences(defaults: defaults).appIcon, icon)
+        }
+        XCTAssertEqual(changes, [.luneGraphite, .pagesBlue, .pagesGraphite])
+        defaults.set("unavailable", forKey: "appIcon")
+        XCTAssertEqual(AppPreferences(defaults: defaults).appIcon, .luneBlue)
+        for paused in [true, false] {
+            let image = try XCTUnwrap(AppIcon.menuImage(paused: paused))
+            XCTAssertTrue(image.isTemplate)
+            XCTAssertEqual(image.size, CGSize(width: 20, height: 20))
+        }
+    }
+
     func testNewSettingsHavePrivateDefaultsAndPersist() throws {
         let name = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))

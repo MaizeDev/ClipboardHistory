@@ -42,6 +42,16 @@ final class AppPreferences {
 
     private static let defaultHistoryCount = 1_000
 
+    @ObservationIgnored var onAppIconChange: ((AppIcon) -> Void)?
+
+    var appIcon: AppIcon {
+        didSet {
+            guard oldValue != appIcon else { return }
+            defaults.set(appIcon.rawValue, forKey: "appIcon")
+            onAppIconChange?(appIcon)
+        }
+    }
+
     var useGlass: Bool {
         didSet { defaults.set(useGlass, forKey: "useGlass") }
     }
@@ -141,6 +151,7 @@ final class AppPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        appIcon = defaults.string(forKey: "appIcon").flatMap(AppIcon.init(rawValue:)) ?? .luneBlue
         useGlass = defaults.object(forKey: "useGlass") as? Bool ?? true
         previewMode = defaults.string(forKey: "previewMode").flatMap(PanelPreviewMode.init) ?? .automatic
         screenshotFolder = defaults.string(forKey: "screenshotFolder").map { URL(fileURLWithPath: $0) }

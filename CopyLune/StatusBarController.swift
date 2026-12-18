@@ -13,6 +13,7 @@ final class StatusBarController: NSObject {
     private let access: RecordingAccess
     private let statusItem: NSStatusItem
     private let contextMenu = NSMenu()
+    private let aboutItem = NSMenuItem()
     private let updateMenuItem = NSMenuItem()
     private let pauseMenuItem = NSMenuItem()
     private let isRecordingPaused: () -> Bool
@@ -84,10 +85,15 @@ final class StatusBarController: NSObject {
         quitItem.keyEquivalentModifierMask = [.command]
         quitItem.target = self
 
+        aboutItem.title = "关于贴月 CopyLune"
+        aboutItem.action = #selector(openAbout)
+        aboutItem.target = self
+        contextMenu.addItem(aboutItem)
+        contextMenu.addItem(.separator())
         contextMenu.addItem(pauseMenuItem)
         contextMenu.addItem(.separator())
         updateMenuItem.target = self
-        updateMenuItem.action = #selector(openUpdate)
+        updateMenuItem.action = #selector(openAbout)
         updateMenuItem.isHidden = true
         contextMenu.addItem(updateMenuItem)
         contextMenu.addItem(settingsItem)
@@ -103,7 +109,14 @@ final class StatusBarController: NSObject {
         statusItem.button?.toolTip = title.map { $0 + " 右键点按查看" }
     }
 
-    @objc private func openUpdate() { onOpenSettings(.about) }
+    func applyAppIcon(_ icon: AppIcon) {
+        guard let image = icon.image else { return }
+        NSApp.applicationIconImage = image
+        aboutItem.image = image.copy() as? NSImage
+        aboutItem.image?.size = NSSize(width: 20, height: 20)
+    }
+
+    @objc private func openAbout() { onOpenSettings(.about) }
 
     /// 根据是否暂停记录，更新菜单栏图标和菜单项标题。
     func refreshAppearance() {
@@ -115,19 +128,12 @@ final class StatusBarController: NSObject {
             return
         }
 
-        let symbolConfiguration = NSImage.SymbolConfiguration(
-            pointSize: 15,
-            weight: .regular
-        )
-
-        let description = isPaused ? "剪贴板历史（已暂停记录）" : "剪贴板历史"
-
-        button.image = NSImage(
+        let description = isPaused ? "贴月 CopyLune（已暂停记录）" : "贴月 CopyLune（正在记录）"
+        button.image = AppIcon.menuImage(paused: isPaused) ?? NSImage(
             systemSymbolName: isPaused ? "pause.circle" : "doc.on.clipboard",
             accessibilityDescription: description
-        )?.withSymbolConfiguration(symbolConfiguration)
-        button.image?.isTemplate = true
-
+        )
+        button.setAccessibilityLabel(description)
     }
 
     @objc

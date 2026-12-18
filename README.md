@@ -44,7 +44,7 @@ Once enabled, recording saves text, rich text, images and file paths on this Mac
 
 ## Preferences
 
-Right-click the menu bar icon and choose **偏好设置…** (Preferences).
+Right-click the menu bar icon and choose **偏好设置…** (Preferences). In **通用 → 应用图标** (General → App Icon), choose one of four icons for the context menu and About. Your choice persists across launches. Finder keeps the default blue crescent. The monochrome menu bar icon shows a pause mark when recording is off.
 
 | Page | Controls |
 | --- | --- |
