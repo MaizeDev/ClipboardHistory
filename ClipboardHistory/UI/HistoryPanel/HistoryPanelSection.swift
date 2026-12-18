@@ -13,6 +13,10 @@ enum HistoryPanelSection: String, CaseIterable, Identifiable, Equatable {
         self
     }
 
+    func rows(in rows: [HistoryRow]) -> [HistoryRow] {
+        self == .favorites ? rows.filter(\.isFavorite) : rows
+    }
+
     var title: String {
         switch self {
         case .history:

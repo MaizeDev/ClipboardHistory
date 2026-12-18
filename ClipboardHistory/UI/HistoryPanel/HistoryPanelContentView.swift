@@ -50,6 +50,8 @@ struct HistoryPanelContentView: View {
                     text: $viewState.searchText,
                     focusRequest: viewState.searchFocusRequest,
                     searchingApps: showsGrid,
+                    favoritesOnly: viewState.selectedSection == .favorites,
+                    toggleFavorites: viewState.toggleFavorites,
                     previewShown: showsPreview,
                     togglePreview: { viewState.previewOverride = !showsPreview }
                 )
@@ -190,7 +192,7 @@ struct HistoryPanelContentView: View {
         )
     }
 
-    private var sourceApps: [SourceApp] { SourceApp.grouped(store.rows) }
+    private var sourceApps: [SourceApp] { SourceApp.grouped(viewState.selectedSection.rows(in: store.rows)) }
 
     private var selectedDetailItem: HistoryRow? {
         guard let selectedItemID = viewState.selectedItemID else {

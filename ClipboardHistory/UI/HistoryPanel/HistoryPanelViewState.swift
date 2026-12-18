@@ -144,6 +144,13 @@ final class HistoryPanelViewState {
         )
     }
 
+    func toggleFavorites() {
+        selectedSection = selectedSection == .favorites ? .history : .favorites
+        selectedItemID = nil
+        focusSearch()
+        requestSearchFocus()
+    }
+
     func selectCategory(_ category: HistoryPanelTypeFilter) {
         if category == selectedTypeFilter {
             if category == .app, selectedAppBundleID != nil { openApp(nil) }

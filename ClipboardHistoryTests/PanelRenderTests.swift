@@ -167,6 +167,11 @@ final class PanelRenderTests: XCTestCase {
         ).environment(store)
         let size = CGSize(width: 680, height: 620)
         try check(panel, size, "list")
+        state.searchText = "剪贴板"
+        state.toggleFavorites()
+        try check(panel, size, "favorites")
+        try check(panel, size, "dark-favorites")
+        state.prepareForNextPresentation()
         state.selectedTypeFilter = .image
         state.selectedItemID = store.rows.last?.id
         prefs.useGlass = false
@@ -234,5 +239,45 @@ final class PanelRenderTests: XCTestCase {
             try bitmap.representation(using: .png, properties: [:])?.write(to: file)
         }
         XCTAssertGreaterThanOrEqual(bitmap.pixelsWide, Int(size.width))
+    }
+}
+
+extension PanelRenderTests {
+    func testFavoritesScopeSelectionAndLastRemoval() async throws {
+        let db = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let favorite = HistoryItem(contentData: Data("match https://example.org".utf8), contentType: .text,
+                                   sourceAppName: "Mail", sourceBundleID: "mail", isFavorite: true)
+        db.mainContext.insert(favorite)
+        db.mainContext.insert(HistoryItem(contentData: Data("match https://example.net".utf8), contentType: .text,
+                                          sourceAppName: "Browser", sourceBundleID: "web", isPinned: true))
+        try db.mainContext.save()
+        let manager = HistoryManager(modelContainer: db)
+        let state = HistoryPanelViewState()
+        state.searchText = "match"
+        state.selectCategory(.link)
+        state.toggleFavorites()
+        XCTAssertEqual(state.searchText, "match")
+        XCTAssertEqual(SourceApp.grouped(state.selectedSection.rows(in: manager.store.rows)).map(\.id), ["mail"])
+        var chosen: UUID?
+        let panel = HistoryPanelContentView(viewState: state, preferences: AppPreferences(), onDelete: { _ in },
+            onUndoDelete: {}, onTogglePin: { _ in }, onToggleFavorite: { _ in },
+            onChoose: { row, _ in chosen = row.id; return true }, onClose: {}, onBeginDrag: { _, _, _ in false })
+            .environment(manager.store)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 680, height: 620),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: panel)
+        defer { window.contentView = nil }
+        window.contentView?.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertEqual(state.selectedItemID, favorite.id)
+        state.send(.chooseSelection)
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(chosen, favorite.id)
+        manager.toggleFavorite(id: favorite.id)
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertNil(state.selectedItemID)
+        XCTAssertEqual(state.selectedSection, .favorites)
+        state.prepareForNextPresentation()
+        XCTAssertEqual(state.selectedSection, .history)
     }
 }

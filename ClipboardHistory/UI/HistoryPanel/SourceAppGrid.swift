@@ -29,7 +29,7 @@ struct SourceAppGrid: View {
     static let columnCount = 5
 
     var body: some View {
-        let apps = SourceApp.grouped(store.rows, query: panel.searchText)
+        let apps = SourceApp.grouped(panel.selectedSection.rows(in: store.rows), query: panel.searchText)
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: Self.columnCount), spacing: 12) {
@@ -55,6 +55,7 @@ struct SourceAppGrid: View {
             .overlay {
                 if apps.isEmpty { ContentUnavailableView("没有匹配的应用", systemImage: "square.grid.2x2") }
             }
+            .onChange(of: panel.selectedSection) { selection = nil }
             .onChange(of: panel.searchText) {
                 selection = nil
                 if let first = apps.first { proxy.scrollTo(first.id, anchor: .top) }

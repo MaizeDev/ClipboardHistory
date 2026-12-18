@@ -12,6 +12,8 @@ struct SearchBar: View {
 
     let focusRequest: Int
     let searchingApps: Bool
+    let favoritesOnly: Bool
+    let toggleFavorites: () -> Void
     let previewShown: Bool
     let togglePreview: () -> Void
 
@@ -45,6 +47,17 @@ struct SearchBar: View {
                     .buttonStyle(.plain)
                     .help("清除搜索")
                 }
+                Button(action: toggleFavorites) {
+                    Image(systemName: favoritesOnly ? "star.fill" : "star")
+                        .font(.system(size: 17))
+                        .foregroundStyle(favoritesOnly ? Color.accentColor : SpotlightTheme.secondary)
+                        .frame(width: 30, height: 30).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(favoritesOnly ? "显示全部历史" : "只看收藏")
+                .accessibilityLabel("只看收藏")
+                .accessibilityValue(favoritesOnly ? "已开启" : "已关闭")
+                .accessibilityAddTraits(favoritesOnly ? .isSelected : [])
                 Button(previewShown ? "隐藏预览" : "显示预览", systemImage: "sidebar.right", action: togglePreview)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
