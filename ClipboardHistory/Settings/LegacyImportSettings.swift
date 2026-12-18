@@ -74,7 +74,7 @@ struct LegacyImportSettings: View {
             do {
                 let count = try await manager.importLegacyHistory(from: source, approval: approval, canImport: onlyRunningVersion)
                 message = count == 0 ? "没有需要导入的新记录。" : "已导入 \(count) 条记录，旧版数据库仍保留。"
-            } catch CocoaError.fileWriteOutOfSpace {
+            } catch where StorageUsage.isOutOfSpace(error) {
                 message = "磁盘空间不足，未能导入。请腾出空间后重试。"
             } catch LegacyImportError.limit(let batch) {
                 selectedLimit = batch.options(from: AppPreferences.historyCountOptions).first ?? 0

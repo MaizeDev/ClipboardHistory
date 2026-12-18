@@ -69,11 +69,12 @@ enum StoreBackup {
 
     /// 复制一份数据库的完整备份（数据库文件、-wal、-shm，以及外部存储的大文件目录）。
     @discardableResult
-    static func backup(storeURL: URL, label: String, root: URL = backupsDirectory) throws -> URL {
+    static func backup(storeURL: URL, label: String, root: URL = backupsDirectory,
+                       availableBytes: Int64? = nil) throws -> URL {
         let fm = FileManager.default
         let staging = root.appendingPathComponent(".pending-" + UUID().uuidString)
         defer { try? fm.removeItem(at: staging) }
-        try copyVerified(storeURL, to: staging)
+        try copyVerified(storeURL, to: staging, availableBytes: availableBytes)
         let destination = backupURL(label: label, root: root)
         try fm.moveItem(at: staging, to: destination)
         pruneOldBackups(in: root, keeping: destination)
@@ -81,11 +82,11 @@ enum StoreBackup {
         return destination
     }
 
-    nonisolated static func copyVerified(_ storeURL: URL, to staging: URL) throws {
+    nonisolated static func copyVerified(_ storeURL: URL, to staging: URL, availableBytes: Int64? = nil) throws {
         let fm = FileManager.default
         let files = try relatedItems(of: storeURL)
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
-        try StorageUsage.requireSpace(at: staging, bytes: StorageUsage.storeBytes(storeURL))
+        try StorageUsage.requireSpace(at: staging, bytes: StorageUsage.storeBytes(storeURL), available: availableBytes)
         for file in files {
             try fm.copyItem(at: file, to: staging.appendingPathComponent(file.lastPathComponent))
         }

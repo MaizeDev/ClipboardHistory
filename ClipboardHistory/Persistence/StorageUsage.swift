@@ -62,6 +62,20 @@ nonisolated struct StorageUsage: Sendable {
                     legacy: known ? try? storeBytes(source) : nil, recognizedLegacy: known)
     }
 
+    static func isOutOfSpace(_ error: Error) -> Bool {
+        var cause: NSError? = error as NSError
+        for _ in 0..<8 {
+            guard let current = cause else { break }
+            switch (current.domain, current.code) {
+            case (NSCocoaErrorDomain, NSFileWriteOutOfSpaceError), (NSPOSIXErrorDomain, Int(ENOSPC)),
+                 ("NSSQLiteErrorDomain", 13): // SQLITE_FULL
+                return true
+            default: cause = current.userInfo[NSUnderlyingErrorKey] as? NSError
+            }
+        }
+        return false
+    }
+
     static func requireSpace(at folder: URL, bytes: Int64, available: Int64? = nil) throws {
         let free = try available ?? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey])
             .volumeAvailableCapacity.map(Int64.init)

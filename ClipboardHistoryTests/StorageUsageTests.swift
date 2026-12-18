@@ -19,6 +19,14 @@ final class StorageUsageTests: XCTestCase {
         try Data([4, 5]).write(to: saved.appendingPathComponent("old"))
         try Data(repeating: 1, count: 512).write(to: outside)
         try fm.linkItem(at: store, to: saved.appendingPathComponent("link"))
+        XCTAssertThrowsError(try StoreBackup.backup(storeURL: store, label: "full", root: backups, availableBytes: 0)) {
+            XCTAssertTrue(StorageUsage.isOutOfSpace($0))
+        }
+        XCTAssertEqual(try Data(contentsOf: store), Data([1]))
+        let wrapped = NSError(domain: NSCocoaErrorDomain, code: 134030,
+                              userInfo: [NSUnderlyingErrorKey: POSIXError(.ENOSPC)])
+        XCTAssertTrue(StorageUsage.isOutOfSpace(wrapped))
+        XCTAssertFalse(StorageUsage.isOutOfSpace(CocoaError(.fileReadCorruptFile)))
         try fm.createSymbolicLink(at: support.appendingPathComponent("unsafe"), withDestinationURL: outside)
         let usage = await StorageUsage.measure(store: store, backups: backups, source: outside)
         XCTAssertEqual(usage.current, 7)

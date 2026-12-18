@@ -49,7 +49,7 @@ enum ModelContainerFactory {
                 root: StoreBackup.backupsDirectory.deletingLastPathComponent(), defaults: .standard
             )
             try backupBeforeSchemaChangeIfNeeded(storeURL: storeURL)
-        } catch CocoaError.fileWriteOutOfSpace {
+        } catch where StorageUsage.isOutOfSpace(error) {
             return temporaryStore(schema: schema, errorDescription: "磁盘空间不足，原库已保留。请腾出空间后重启。")
         } catch {
             return temporaryStore(schema: schema, errorDescription: "数据库备份未完成，请保留原文件并重启重试。")
@@ -72,9 +72,13 @@ enum ModelContainerFactory {
                 "无法打开历史数据库：\(error.localizedDescription, privacy: .private)"
             )
 
-            if (error as NSError).code == NSFileWriteOutOfSpaceError {
+            if StorageUsage.isOutOfSpace(error) {
                 return temporaryStore(schema: schema, errorDescription: "磁盘空间不足，请腾出空间后重启。")
             }
+            // SwiftData may omit the underlying SQLite error. Never archive the live
+            // store as unreadable if there is no space to create a replacement.
+            do { try StorageUsage.requireSpace(at: storeURL.deletingLastPathComponent(), bytes: 0) }
+            catch { return temporaryStore(schema: schema, errorDescription: "无法确认有足够可用空间，已保留原库。请检查磁盘后重启。") }
             return recover(
                 schema: schema,
                 storeURL: storeURL,
