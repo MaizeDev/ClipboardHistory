@@ -1,6 +1,8 @@
+从 ClipboardHistory 升级时，请先在旧版“偏好设置 → 通用”中关闭“登录 Mac 时自动启动”，然后退出旧版。更名后首次升级需要手动安装。两个版本共用历史记录和偏好设置，请勿同时运行。
+
 将 {{APP}}.app 拖到 Applications（应用程序）文件夹。
 
-正常情况下，双击“应用程序”中的 {{APP}} 即可启动。
+双击“应用程序”中的 {{APP}} 启动。确认历史记录正常后，可移除旧的 ClipboardHistory.app，并按需在新版中重新开启登录启动。
 
 安装无需开发者账号。DMG 未签名，App 仅使用本地临时签名（ad-hoc），未使用 Developer ID 签名或 Apple 公证。若 macOS 提示无法检查 App 是否包含恶意软件，请先确认你下载的是项目官方 GitHub Release，并核对 Release 页面公布的 DMG SHA-256。只有确认来源可信且愿意承担风险时，才继续：
 
@@ -10,9 +12,11 @@
 
 不要关闭 Gatekeeper，也不要对来源不可信的 App 绕过系统提醒。若仍无法启动，请在项目 Issues 报告 macOS 版本和提示内容。
 
+Upgrading from ClipboardHistory? Turn off launch at login in the old app’s Preferences → General, then quit it. This first upgrade requires a manual install. Both apps share history and preferences, so run only one at a time.
+
 Drag {{APP}}.app to the Applications folder.
 
-Normally, double-click {{APP}} in Applications to launch it.
+Double-click {{APP}} in Applications. After checking your history, you can remove the old ClipboardHistory.app and turn launch at login back on in the new app if needed.
 
 Installation requires no developer account. The DMG is unsigned. The app has only a local ad-hoc signature, with no Developer ID signature or Apple notarization. If macOS says it cannot check the app for malicious software, first confirm that you downloaded it from the project's official GitHub Release and verify the DMG SHA-256 shown on the Release page. Continue only if you trust the source and accept the risk:
 
