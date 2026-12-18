@@ -152,6 +152,9 @@ final class HistoryPanelViewState {
     }
 
     func selectCategory(_ category: HistoryPanelTypeFilter) {
+        if category == .all, selectedSection == .favorites {
+            toggleFavorites()
+        }
         if category == selectedTypeFilter {
             if category == .app, selectedAppBundleID != nil { openApp(nil) }
             return

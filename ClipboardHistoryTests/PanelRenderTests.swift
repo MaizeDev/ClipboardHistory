@@ -170,6 +170,7 @@ final class PanelRenderTests: XCTestCase {
         state.searchText = "剪贴板"
         state.toggleFavorites()
         try check(panel, size, "favorites")
+        state.selectCategory(.text)
         try check(panel, size, "dark-favorites")
         state.prepareForNextPresentation()
         state.selectedTypeFilter = .image
@@ -267,13 +268,20 @@ extension PanelRenderTests {
         window.contentView = NSHostingView(rootView: panel)
         defer { window.contentView = nil }
         window.contentView?.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(350))
+        // Cold SwiftUI startup can outlast the search debounce. Await the observable result.
+        func waitUntil(_ ready: () -> Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while !ready(), ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        try await waitUntil { state.selectedItemID == favorite.id }
         XCTAssertEqual(state.selectedItemID, favorite.id)
         state.send(.chooseSelection)
-        try await Task.sleep(for: .milliseconds(80))
+        try await waitUntil { chosen != nil }
         XCTAssertEqual(chosen, favorite.id)
         manager.toggleFavorite(id: favorite.id)
-        try await Task.sleep(for: .milliseconds(350))
+        try await waitUntil { state.selectedItemID == nil }
         XCTAssertNil(state.selectedItemID)
         XCTAssertEqual(state.selectedSection, .favorites)
         state.prepareForNextPresentation()

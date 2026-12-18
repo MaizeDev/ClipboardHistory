@@ -33,10 +33,6 @@ struct HistoryPanelContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(HistoryStore.self) private var store
 
-    private static let categoryChips: [SpotlightFilterBar<HistoryPanelTypeFilter>.Chip] = [
-        HistoryPanelTypeFilter.all, .text, .image, .link, .file, .app
-    ].map { .init(tag: $0, title: $0.title, symbol: $0.symbol) }
-
     private var showsGrid: Bool {
         viewState.selectedTypeFilter == .app && viewState.selectedAppBundleID == nil
     }
@@ -49,14 +45,10 @@ struct HistoryPanelContentView: View {
                 SearchBar(
                     text: $viewState.searchText,
                     focusRequest: viewState.searchFocusRequest,
-                    searchingApps: showsGrid,
-                    favoritesOnly: viewState.selectedSection == .favorites,
-                    toggleFavorites: viewState.toggleFavorites,
-                    previewShown: showsPreview,
-                    togglePreview: { viewState.previewOverride = !showsPreview }
+                    searchingApps: showsGrid
                 )
 
-                categoryBar
+                SpotlightFilterBar(panel: viewState)
                 if showsGrid {
                     SourceAppGrid()
                 } else {
@@ -183,13 +175,6 @@ struct HistoryPanelContentView: View {
             }
             Spacer()
         }.padding(.horizontal, 12).frame(height: 38)
-    }
-
-    private var categoryBar: some View {
-        SpotlightFilterBar(
-            chips: Self.categoryChips,
-            selection: Binding(get: { viewState.selectedTypeFilter }, set: viewState.selectCategory)
-        )
     }
 
     private var sourceApps: [SourceApp] { SourceApp.grouped(viewState.selectedSection.rows(in: store.rows)) }

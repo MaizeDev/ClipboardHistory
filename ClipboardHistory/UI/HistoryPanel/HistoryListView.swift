@@ -7,6 +7,7 @@ import SwiftUI
 
 struct HistoryListView: View {
 
+    @Environment(AppPreferences.self) private var preferences
     @Environment(HistoryPanelViewState.self) private var panel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(HistoryStore.self)
@@ -205,6 +206,16 @@ struct HistoryListView: View {
                                     }
                                 }
                                 Divider()
+                                if panel.showsPreview(preferences.previewMode) {
+                                    Button("隐藏预览", systemImage: "sidebar.right") {
+                                        panel.previewOverride = false
+                                    }
+                                } else {
+                                    Button("显示预览", systemImage: "sidebar.right") {
+                                        selectFromPointer(item)
+                                        panel.previewOverride = true
+                                    }
+                                }
                                 Button(item.isPinned ? "取消固定" : "固定", systemImage: "pin") {
                                     onTogglePin(item)
                                 }

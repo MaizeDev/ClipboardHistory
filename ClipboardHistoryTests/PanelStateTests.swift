@@ -27,6 +27,24 @@ final class PanelStateTests: XCTestCase {
         XCTAssertEqual(frame.maxY, screen.maxY)
     }
 
+    func testAllClearsFavoriteAndSourceFiltersButKeepsSearch() {
+        let panel = HistoryPanelViewState()
+        panel.toggleFavorites()
+        panel.selectCategory(.all)
+        XCTAssertEqual(panel.selectedSection, .history)
+        panel.selectCategory(.app)
+        panel.openApp("editor")
+        panel.searchText = "hello"
+        panel.toggleFavorites()
+        XCTAssertEqual(panel.selectedSection, .favorites)
+        XCTAssertEqual(panel.selectedAppBundleID, "editor")
+        panel.selectCategory(.all)
+        XCTAssertEqual(panel.selectedSection, .history)
+        XCTAssertEqual(panel.selectedTypeFilter, .all)
+        XCTAssertNil(panel.selectedAppBundleID)
+        XCTAssertEqual(panel.searchText, "hello")
+    }
+
     func testClickingAppAgainReturnsToGrid() {
         let panel = HistoryPanelViewState()
         panel.selectCategory(.app)

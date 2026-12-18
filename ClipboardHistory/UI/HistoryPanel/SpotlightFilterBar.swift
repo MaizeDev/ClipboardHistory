@@ -1,40 +1,43 @@
 import SwiftUI
 
-/// 分类胶囊条（全部 / 文字 / 图片 …），均分宽度。
-struct SpotlightFilterBar<Tag: Hashable>: View {
-    struct Chip: Identifiable {
-        let tag: Tag
-        let title: String
-        var symbol: String? = nil
-        var id: Tag { tag }
-    }
-
-    let chips: [Chip]
-    @Binding var selection: Tag
+struct SpotlightFilterBar: View {
+    let panel: HistoryPanelViewState
+    private static let types: [HistoryPanelTypeFilter] = [.text, .image, .link, .file, .app]
 
     var body: some View {
+        let favorites = panel.selectedSection == .favorites
         HStack(spacing: 8) {
-            ForEach(chips) { chip in
-                let on = chip.tag == selection
-                Button { selection = chip.tag } label: {
-                    HStack(spacing: 5) {
-                        if let s = chip.symbol { Image(systemName: s) }
-                        Text(chip.title)
-                    }
-                    .font(SpotlightTheme.chipFont)
-                    .foregroundStyle(on ? Color.primary : SpotlightTheme.secondary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: SpotlightTheme.chipHeight)
-                    .background(
-                        RoundedRectangle(cornerRadius: SpotlightTheme.chipRadius,
-                                         style: .continuous)
-                            .fill(on ? SpotlightTheme.chipSelected : SpotlightTheme.chipFill)
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
+            category(.all, selected: !favorites && panel.selectedTypeFilter == .all)
+            chip(HistoryPanelSection.favorites.title, symbol: favorites ? "star.fill" : "star",
+                 selected: favorites, action: panel.toggleFavorites)
+                .help(favorites ? "取消收藏筛选" : "只看收藏，可与其他分类组合")
+            ForEach(Self.types) { type in
+                category(type, selected: panel.selectedTypeFilter == type)
             }
         }
         .padding(.vertical, 8)
+    }
+
+    private func category(_ type: HistoryPanelTypeFilter, selected: Bool) -> some View {
+        chip(type.title, symbol: type.symbol, selected: selected) { panel.selectCategory(type) }
+    }
+
+    private func chip(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                Text(title).lineLimit(1)
+            }
+            .font(SpotlightTheme.chipFont)
+            .foregroundStyle(selected ? Color.primary : SpotlightTheme.secondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: SpotlightTheme.chipHeight)
+            .background(selected ? SpotlightTheme.chipSelected : SpotlightTheme.chipFill,
+                        in: RoundedRectangle(cornerRadius: SpotlightTheme.chipRadius, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
