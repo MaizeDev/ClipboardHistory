@@ -81,7 +81,7 @@ enum StoreBackup {
         return destination
     }
 
-    static func copyVerified(_ storeURL: URL, to staging: URL) throws {
+    nonisolated static func copyVerified(_ storeURL: URL, to staging: URL) throws {
         let fm = FileManager.default
         let files = try relatedItems(of: storeURL)
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
@@ -141,7 +141,7 @@ enum StoreBackup {
     /// 和数据库相关的所有文件：
     /// `default.store`、`default.store-wal`、`default.store-shm`，
     /// 以及外部存储目录 `.default_SUPPORT`（如果存在）。
-    private static func relatedItems(of storeURL: URL) throws -> [URL] {
+    private nonisolated static func relatedItems(of storeURL: URL) throws -> [URL] {
         let directory = storeURL.deletingLastPathComponent()
         let storeName = storeURL.lastPathComponent
         let supportName = "."

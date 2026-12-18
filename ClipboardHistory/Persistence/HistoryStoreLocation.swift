@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 
-/// Only the first migration looks outside the application's own directory.
+/// Only the first migration can move a legacy store.
 enum HistoryStoreLocation {
     static func prepare(legacy: URL, root: URL, defaults: UserDefaults) throws -> URL {
         let fm = FileManager.default
@@ -49,10 +49,10 @@ enum HistoryStoreLocation {
     }
 
     /// Inspect a disposable copy: SQLite may create shared memory even for a read-only WAL connection.
-    private static func belongsToHistory(_ url: URL, root: URL) throws -> Bool {
+    nonisolated static func belongsToHistory(_ url: URL, root: URL) throws -> Bool {
         let fm = FileManager.default
         let probe = root.appendingPathComponent(".probe-" + UUID().uuidString)
-        try fm.createDirectory(at: probe, withIntermediateDirectories: false)
+        try fm.createDirectory(at: probe, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: probe) }
         let copy = probe.appendingPathComponent(url.lastPathComponent)
         for suffix in ["", "-wal"] {
@@ -62,6 +62,10 @@ enum HistoryStoreLocation {
             guard values.isRegularFile == true, values.isSymbolicLink != true else { return false }
             try fm.copyItem(at: file, to: URL(fileURLWithPath: copy.path + suffix))
         }
+        return isHistoryCopy(copy)
+    }
+
+    nonisolated static func isHistoryCopy(_ copy: URL) -> Bool {
         var db: OpaquePointer?
         defer { sqlite3_close(db) }
         guard sqlite3_open_v2(copy.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return false }

@@ -63,6 +63,62 @@ final class HistoryManager {
         }
     }
 
+    /// 先校验整个批次，避免导入触发保留策略，挤掉当前库中的记录。
+    func importLegacyHistory(from source: URL) async throws -> Int {
+        guard initialLoadSucceeded, let storeURL, storeURL != source else { throw LegacyImportError.unavailable }
+        let revision = store.revision
+        let staging = try await LegacyHistoryImport.verifiedCopy(of: source)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        try Task.checkCancellation()
+        guard revision == store.revision, !modelContext.hasChanges else { throw LegacyImportError.changed }
+
+        let copy = staging.appendingPathComponent(source.lastPathComponent)
+        let old = try ModelContainer(for: HistoryItem.self, configurations: ModelConfiguration(url: copy))
+        let descriptor = FetchDescriptor<HistoryItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
+        var ids = Set(store.rows.map(\.id))
+        var hashes = Set(store.rows.map(\.contentHash))
+        let additions = try old.mainContext.fetch(descriptor).filter { item in
+            guard !ids.contains(item.id), !hashes.contains(item.contentHash) else { return false }
+            ids.insert(item.id)
+            hashes.insert(item.contentHash)
+            return true
+        }
+        guard !additions.isEmpty else { return 0 }
+        let days = retentionDays()
+        let cutoff = Self.retentionCutoff(days: days)
+        var count = store.rows.count { !$0.isProtected }
+        var pins = store.rows.count { $0.isPinned }
+        for item in additions {
+            if item.isPinned { pins += 1 }
+            if !item.isPinned && !item.isFavorite {
+                count += 1
+                if days > 0 && item.timestamp < cutoff { throw LegacyImportError.expired }
+            }
+        }
+        let limit = maximumUnpinnedItemCount()
+        guard limit < 0 || count <= limit else { throw LegacyImportError.limit(count) }
+        guard pins <= Self.maximumPinnedItemCount else { throw LegacyImportError.pins }
+
+        // 旧库只在临时副本上打开。新库仅追加，一次保存，失败时不修改列表。
+        do {
+            var imported: [HistoryItem] = []
+            for item in additions {
+                guard item.type != .unknown,
+                      item.contentHash == HistoryItem.generateContentHash(data: item.contentData, type: item.type)
+                else { throw LegacyImportError.unavailable }
+                let inserted = HistoryItemSnapshot(item: item).makeItem()
+                modelContext.insert(inserted)
+                imported.append(inserted)
+            }
+            try modelContext.save()
+            store.appendImported(imported)
+            return imported.count
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
     // MARK: - Add
 
     @discardableResult

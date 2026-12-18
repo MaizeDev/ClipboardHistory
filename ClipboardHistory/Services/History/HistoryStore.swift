@@ -89,6 +89,11 @@ final class HistoryStore {
         onChange?([row.id])
     }
 
+    func appendImported(_ items: [HistoryItem]) {
+        rows = (rows + items.map(HistoryRow.init(item:))).sorted { $0.timestamp > $1.timestamp }
+        onChange?(Set(items.map(\.id)))
+    }
+
     func remove(ids: Set<UUID>) {
         guard !ids.isEmpty else {
             return
