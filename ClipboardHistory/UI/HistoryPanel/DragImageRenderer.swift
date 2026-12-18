@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import SwiftUI
 
 @MainActor
 enum DragImageRenderer {
@@ -14,7 +15,8 @@ enum DragImageRenderer {
             guard let text = item.textContent else {
                 return nil
             }
-            return textCard(text)
+            let dark = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return textCard(text, item: item, scheme: dark ? .dark : .light)
 
         case .image:
             guard let image = item.imageContent else {
@@ -37,60 +39,26 @@ enum DragImageRenderer {
         }
     }
 
-    private static func textCard(_ text: String) -> NSImage {
-        let width: CGFloat = 260
-        let horizontalPadding: CGFloat = 14
-        let verticalPadding: CGFloat = 11
-        let font = NSFont.systemFont(ofSize: 13)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineBreakMode = .byTruncatingTail
-        paragraph.maximumLineHeight = 18
-        paragraph.minimumLineHeight = 18
-
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: NSColor.labelColor,
-            .paragraphStyle: paragraph
-        ]
-
-        let normalized = text
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "\n\n\n", with: "\n\n")
-        let attributed = NSAttributedString(
-            string: normalized.isEmpty ? "文字内容" : normalized,
-            attributes: attributes
-        )
-        let textWidth = width - horizontalPadding * 2
-        let textHeight = min(
-            ceil(attributed.boundingRect(
-                with: NSSize(width: textWidth, height: .greatestFiniteMagnitude),
-                options: [.usesLineFragmentOrigin, .usesFontLeading]
-            ).height),
-            54
-        )
-        let size = NSSize(
-            width: width,
-            height: max(40, textHeight + verticalPadding * 2)
-        )
-
-        return draw(size: size) { rect in
-            let path = NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10)
-            NSColor.windowBackgroundColor.withAlphaComponent(0.96).setFill()
-            path.fill()
-            NSColor.separatorColor.withAlphaComponent(0.5).setStroke()
-            path.lineWidth = 1
-            path.stroke()
-
-            attributed.draw(
-                with: NSRect(
-                    x: horizontalPadding,
-                    y: verticalPadding,
-                    width: textWidth,
-                    height: textHeight
-                ),
-                options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine]
-            )
+    static func textCard(_ text: String, item: HistoryItem, scheme: ColorScheme) -> NSImage? {
+        // Limit layout work to a short excerpt. The pasteboard still gets the original content.
+        let lines = text.prefix(512).split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let card = TextDragCard(title: lines.first ?? "文字内容",
+                                summary: lines.dropFirst().joined(separator: "\n"),
+                                bundleID: item.sourceBundleID, source: item.sourceAppName)
+        let renderer = ImageRenderer(content: card.environment(\.colorScheme, scheme))
+        renderer.scale = 2
+        // App icons can introduce HDR color profiles. Composite into an SDR drag image.
+        guard let pixels = renderer.cgImage else { return nil }
+        let size = CGSize(width: CGFloat(pixels.width) / renderer.scale, height: CGFloat(pixels.height) / renderer.scale)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: pixels.width, height: pixels.height,
+                                      bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            return NSImage(cgImage: pixels, size: size)
         }
+        context.draw(pixels, in: CGRect(x: 0, y: 0, width: pixels.width, height: pixels.height))
+        return NSImage(cgImage: context.makeImage() ?? pixels, size: size)
     }
 
     private static func imageThumbnail(_ source: NSImage) -> NSImage {
@@ -169,5 +137,47 @@ enum DragImageRenderer {
         defer { image.unlockFocus() }
         drawing(NSRect(origin: .zero, size: size))
         return image
+    }
+}
+
+private struct TextDragCard: View {
+    let title: String
+    let summary: String
+    let bundleID: String
+    let source: String
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: SpotlightTheme.rowRadius, style: .continuous)
+        HStack(spacing: 10) {
+            if bundleID.isEmpty {
+                Image(systemName: "text.alignleft")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 30, height: 30)
+                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            } else {
+                Image(nsImage: HistoryPreviewCache.shared.sourceIcon(bundleID: bundleID, fallbackDescription: source))
+                    .resizable().scaledToFit().frame(width: 30, height: 30)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: title)
+                    .font(SpotlightTheme.titleFont)
+                    .lineLimit(summary.isEmpty ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !summary.isEmpty {
+                    Text(verbatim: summary)
+                        .font(SpotlightTheme.subtitleFont)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: 238, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .fixedSize()
+        .padding(.leading, 10).padding(.trailing, 14).padding(.vertical, 10)
+        .background(Color(nsColor: .controlBackgroundColor), in: shape)
+        .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
     }
 }
