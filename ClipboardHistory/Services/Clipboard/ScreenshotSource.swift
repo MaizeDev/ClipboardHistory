@@ -32,8 +32,8 @@ enum ScreenshotSource {
     static func imageSource(declared: String?, hint: String?, panelActive: Bool,
                             fileCopy: Bool, ownID: String?) -> String? {
         if let declared { return declared }
-        if fileCopy { return nil }
         if let hint { return hint }
+        if fileCopy { return nil }
         return panelActive ? ownID : nil
     }
 }

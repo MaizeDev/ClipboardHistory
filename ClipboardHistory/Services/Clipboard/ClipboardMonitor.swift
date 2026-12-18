@@ -91,7 +91,7 @@ final class ClipboardMonitor {
     private var ignoredChangeCount: Int?
 
     /// 从上一次轮询到现在，出现过的前台应用。
-    /// 复制发生在这段时间里，所以来源一定在其中。
+    /// 用于隐私过滤。后台截图工具写入时，前台应用未必是来源。
     private var recentFrontmostBundleIDs: Set<String> = []
     private var activationObserver: NSObjectProtocol?
 
@@ -271,13 +271,20 @@ final class ClipboardMonitor {
         let files = readFileURLs()
         if files.count == 1, let url = files.first,
            UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
+            // 截图工具可以在同一项中写入原图和保存路径。单独复制文件时，
+            // 不能凭旧截图的文件名或 Exif 把这次复制归给截图工具。
+            let types = pasteboard.pasteboardItems?.first?.types ?? []
+            let hasInlineImage = types.contains(.fileURL) && (types.contains(.png) || types.contains(.tiff))
+            let imageTool = tool ?? ScreenshotSource.hint(types: [], filename: hasInlineImage ? url.lastPathComponent : nil)
+            if declaredBundleID == nil, let imageTool, shouldIgnoreSourceApplication(imageTool) { return }
             processImage(changeCount: currentChangeCount, candidates: sourceCandidates, load: {
                 ClipboardImageFile.imageData(from: url)
             }) { monitor, data in
                 let bytes = data ?? monitor.pasteboard.data(forType: .png)
                 if let bytes, !bytes.isEmpty {
                     monitor.captureImage(bytes, files: files, changeCount: currentChangeCount, candidates: sourceCandidates,
-                                         declared: declaredBundleID, tool: tool, app: frontmostApplication)
+                                         declared: declaredBundleID, tool: imageTool, app: frontmostApplication,
+                                         hasInlineImage: hasInlineImage)
                 } else if let payload = FileURLPayload.encode(files) {
                     monitor.capture((.fileURL, payload), files: files, changeCount: currentChangeCount,
                                     sourceID: declaredBundleID, app: frontmostApplication, declared: declaredBundleID != nil)
@@ -313,7 +320,8 @@ final class ClipboardMonitor {
     }
 
     private func captureImage(_ data: Data, files: [URL], changeCount: Int, candidates: Set<String>,
-                              declared declaredBundleID: String?, tool: String?, app: NSRunningApplication?) {
+                              declared declaredBundleID: String?, tool: String?, app: NSRunningApplication?,
+                              hasInlineImage: Bool = true) {
         var sourceID = ScreenshotSource.imageSource(
             declared: declaredBundleID,
             hint: tool,
@@ -321,7 +329,7 @@ final class ClipboardMonitor {
             fileCopy: !files.isEmpty,
             ownID: Bundle.main.bundleIdentifier
         )
-        if sourceID == nil, files.isEmpty, ScreenshotSource.isMarkedScreenshot(data) {
+        if sourceID == nil, hasInlineImage, ScreenshotSource.isMarkedScreenshot(data) {
             sourceID = ScreenshotSource.unidentified
         }
         if let sourceID, shouldIgnoreSourceApplication(sourceID) { return }
