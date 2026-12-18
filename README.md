@@ -50,7 +50,7 @@ Right-click the menu bar icon and choose **偏好设置…** (Preferences).
 | --- | --- |
 | 通用 · General | Launch at login, default copy mode, closing after a drag, glass and previews |
 | 快捷键 · Shortcuts | Customize panel, pin, favorite and alternative-copy shortcuts, see key bindings or restore defaults |
-| 历史记录 · History | Limit ordinary records by count or age since capture |
+| 历史记录 · History | Set retention limits, reveal storage and backup folders, or import legacy history |
 | 清理 · Cleanup | Check missing files, schedule daily cleanup or clear history and optionally delete backups |
 | 文件与图片 · Files & Images | Show image paths, save small file copies, link a screenshot folder and identify screenshot sources |
 | 隐私与权限 · Privacy & Permissions | Check recording and system access or ignore apps |
@@ -61,6 +61,12 @@ In About, choose **检查更新** (Check for Updates) to check the latest stable
 Choose **更新** (Update) to download the DMG. You can follow the progress or cancel. After checking the size and SHA-256, the app asks whether to install and restart. Choose **稍后** (Later) to resume from About before quitting. To skip that prompt for this download only, select **本次下载完成后自动安装并重启应用**. Only ClipboardHistory restarts, briefly interrupting recording. macOS may still ask for confirmation.
 
 If only **手动下载…** (Manual Download) appears, download the DMG from the release page and follow the installation steps above.
+
+### Missing history after switching builds?
+
+Check the running app’s path in About. In History, open the database and backup folders in Finder. Avoid moving or replacing database files while the app is running.
+
+After migration, older builds may create a separate database at the old location. Quit the older build. If the new build detects a separate history database, choose **导入旧版历史…** in History. Import skips matching content or IDs and leaves the old store intact. If the combined history exceeds your retention limits, adjust them before retrying.
 
 ### Can I copy an item after the original moves?
 
