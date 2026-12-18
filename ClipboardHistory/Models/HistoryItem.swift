@@ -46,6 +46,11 @@ final class HistoryItem {
     @Attribute(.externalStorage)
     var formatsData: Data?
 
+    /// 正负号表示有无链接，绝对值为识别规则版本。nil 或旧版本需要重新计算。
+    var linkIndex: Int?
+    /// 与链接索引同一次轻量迁移。旧库为 nil，副本本体仍保存在 formatsData。
+    var fileCopyIndex: Data?
+
     // MARK: - Initialization
 
     init(
@@ -78,6 +83,9 @@ final class HistoryItem {
                 data: contentData,
                 type: contentType
             )
+        if supportsPlainText, let text = textContent {
+            linkIndex = HistorySearch.linkIndex(for: text)
+        }
     }
 
     // MARK: - Content type

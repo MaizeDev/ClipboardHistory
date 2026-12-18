@@ -56,9 +56,9 @@ final class HistoryStore {
         )
 
         do {
-            rows = try modelContext.fetch(descriptor).map(
-                HistoryRow.init(item:)
-            )
+            links.removeAll()
+            rows = try modelContext.fetch(descriptor).map(indexedRow)
+            scheduleBackfill()
             return true
         } catch {
             storeLogger.error(
@@ -71,11 +71,7 @@ final class HistoryStore {
 
     /// 新增或更新一条记录，并放到按时间排序的正确位置。
     func upsert(_ item: HistoryItem) {
-        let row = HistoryRow(item: item)
-        if row.type == .text, item.contentData.count <= 4096, links[row.contentHash] == nil,
-           let text = item.textContent {
-            links[row.contentHash] = HistorySearch.containsLink(text)
-        }
+        let row = indexedRow(item)
 
         if let old = rows.first(where: { $0.id == row.id }), old.previewKey != row.previewKey {
             HistoryPreviewCache.shared.remove(old)
@@ -90,7 +86,7 @@ final class HistoryStore {
     }
 
     func appendImported(_ items: [HistoryItem]) {
-        rows = (rows + items.map(HistoryRow.init(item:))).sorted { $0.timestamp > $1.timestamp }
+        rows = (rows + items.map(indexedRow)).sorted { $0.timestamp > $1.timestamp }
         onChange?(Set(items.map(\.id)))
     }
 
@@ -112,6 +108,7 @@ final class HistoryStore {
     }
 
     func removeAll() {
+        backfill?.cancel()
         links.removeAll()
         HistoryPreviewCache.shared.removeAll()
         ImageThumbnailService.shared.removeAll()
@@ -173,6 +170,49 @@ final class HistoryStore {
         ) {
             item(id: row.id)?.textContent
         }
+    }
+
+    private func indexedRow(_ item: HistoryItem) -> HistoryRow {
+        if let flag = item.linkIndex, flag == HistorySearch.linkVersion || flag == -HistorySearch.linkVersion {
+            links[item.contentHash] = flag > 0
+        }
+        return HistoryRow(item: item)
+    }
+
+    @ObservationIgnored private var backfill: Task<Void, Never>?
+
+    private func scheduleBackfill() {
+        backfill?.cancel()
+        let pending = rows.filter { $0.supportsPlainText && links[$0.contentHash] == nil }
+        guard !pending.isEmpty else { return }
+        backfill = Task(priority: .utility) { [weak self] in
+            for start in stride(from: 0, to: pending.count, by: 32) {
+                guard !Task.isCancelled, let self else { return }
+                let batch = pending[start..<min(start + 32, pending.count)]
+                await self.fillLinkIndices(batch)
+                await Task.yield()
+            }
+        }
+    }
+
+    func waitForIndexing() async { await backfill?.value }
+
+    private func fillLinkIndices(_ batch: ArraySlice<HistoryRow>) async {
+        let ids = batch.map(\.id)
+        let descriptor = FetchDescriptor<HistoryItem>(predicate: #Predicate { ids.contains($0.id) })
+        guard let items = try? modelContext.fetch(descriptor) else { return }
+        let inputs = items.compactMap { item in item.textContent.map { (item.id, item.contentHash, $0) } }
+        let indices = await HistorySearch.indexBatch(inputs.map { $0.2 })
+        // Never retain a deleted model or commit unrelated changes across the suspension.
+        guard !Task.isCancelled, !modelContext.hasChanges,
+              let current = try? modelContext.fetch(descriptor) else { return }
+        let results = Dictionary(uniqueKeysWithValues: zip(inputs, indices).map { ($0.0.0, ($0.0.1, $0.1)) })
+        for item in current {
+            guard let (hash, index) = results[item.id], hash == item.contentHash else { continue }
+            item.linkIndex = index
+            links[hash] = index > 0
+        }
+        do { try modelContext.save() } catch { modelContext.rollback() }
     }
 
     func linkFlag(for row: HistoryRow) -> Bool? { links[row.contentHash] }

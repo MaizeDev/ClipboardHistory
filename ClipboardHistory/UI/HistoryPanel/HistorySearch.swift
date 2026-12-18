@@ -54,7 +54,22 @@ enum HistorySearch {
             || row.originalURLs.map(\.lastPathComponent).joined(separator: " ").localizedCaseInsensitiveContains(query)
     }
 
-    static func containsLink(_ text: String) -> Bool {
+    nonisolated static let linkVersion = 1
+
+    nonisolated static func linkIndex(for text: String) -> Int {
+        containsLink(text) ? linkVersion : -linkVersion
+    }
+
+    @concurrent static func indexBatch(_ values: [String]) async -> [Int] {
+        var indices: [Int] = []
+        for value in values {
+            if Task.isCancelled { break }
+            indices.append(linkIndex(for: value))
+        }
+        return indices
+    }
+
+    nonisolated static func containsLink(_ text: String) -> Bool {
         text.range(of: #"https?://\S+|www\.\S+"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
@@ -66,7 +81,10 @@ enum HistorySearch {
             let batch = rows[start..<min(start + 32, rows.count)]
             let missing = batch.filter { row in
                 guard row.supportsPlainText else { return false }
-                if linksOnly && store.linkFlag(for: row) == nil { return true }
+                if linksOnly {
+                    guard let linked = store.linkFlag(for: row) else { return true }
+                    if !linked { return false }
+                }
                 return !query.isEmpty && !matchesMetadata(row, query: query)
             }
             store.prefetchText(missing)

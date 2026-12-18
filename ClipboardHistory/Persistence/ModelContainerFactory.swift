@@ -30,7 +30,8 @@ enum ModelContainerFactory {
     /// 版本变化后的第一次启动，会在打开数据库之前先做一次完整备份。
     ///
     /// 版本 2：`HistoryItem` 新增 `formatsData`（附加保存的剪贴板格式）。
-    static let currentSchemaVersion = 2
+    /// 版本 3：可重建的链接标记与文件副本索引，共用一次备份。
+    static let currentSchemaVersion = 3
 
     private static let schemaVersionKey = "storeSchemaVersion"
 
