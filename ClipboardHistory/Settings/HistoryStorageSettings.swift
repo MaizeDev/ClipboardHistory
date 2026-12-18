@@ -28,7 +28,7 @@ struct HistoryStorageSettings: View {
             }
             if manager.storeURL != nil { LabeledContent("主库与备份合计", value: size(usage?.total)) }
             if usage?.recognizedLegacy == true {
-                LabeledContent("独立旧库（不计入合计）", value: size(usage?.legacy))
+                LabeledContent("旧版记录（不计入合计）", value: size(usage?.legacy))
             }
         } header: { Text("本机存储") } footer: {
             Text("容量为估算值，删除记录后数据库可能延迟缩小。迁移、数据库升级或恢复时最多保留 \(StoreBackup.maximumBackupCount) 份备份。备份可能包含已删除的内容。请勿直接移动或替换数据库文件。")

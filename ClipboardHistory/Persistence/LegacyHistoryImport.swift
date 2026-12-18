@@ -7,9 +7,9 @@ enum LegacyImportError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unavailable: "无法验证旧版历史，请保留原文件。"
+        case .unavailable: "无法验证旧版记录，请保留原文件。"
         case .changed: "历史或保留策略已变化，请重新确认导入。"
-        case .expired: "旧库有超出保留期限的记录，请先调整自动删除设置。"
+        case .expired: "部分旧版记录已超过保留期限，请先调整“自动删除旧记录”设置。"
         case .pins: "导入后会超过 3 条固定记录，请先减少固定记录。"
         case .limit: "导入后将超过普通记录上限。"
         case .pending: "保留设置未能保存，已暂停自动清理。请检查磁盘空间并重启。"

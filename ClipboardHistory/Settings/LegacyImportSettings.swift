@@ -12,19 +12,19 @@ struct LegacyImportSettings: View {
 
     var body: some View {
         Section {
-            LabeledContent("检测到独立的旧版历史") {
+            LabeledContent("旧版剪贴板记录") {
                 if importing { ProgressView().controlSize(.small) }
-                Button("导入旧版历史…") { confirming = true }.disabled(importing)
+                Button("导入记录…") { confirming = true }.disabled(importing)
             }
             if let message { Text(message).foregroundStyle(.secondary) }
         } footer: {
-            Text("请先退出其他版本。清空当前历史或备份不会删除旧版数据库。")
+            Text("发现旧版 ClipboardHistory 单独保存的记录。导入前请退出其他版本。清空当前历史或删除备份不会影响旧版记录。")
         }
-        .alert("将旧版历史导入当前数据库？", isPresented: $confirming) {
+        .alert("要导入旧版的剪贴板记录吗？", isPresented: $confirming) {
             Button("取消", role: .cancel) {}
             Button("导入") { startImport() }
         } message: {
-            Text("跳过相同内容或相同 ID 的记录，保留旧版数据库。曾在当前版本中删除的内容可能会重新出现。")
+            Text("新记录会添加到当前历史中，重复记录会跳过。旧版记录会保留。你在当前版本中删除过的内容可能会重新出现。")
         }
         .sheet(item: $review) { batch in
             let options = batch.options(from: AppPreferences.historyCountOptions)
@@ -32,7 +32,7 @@ struct LegacyImportSettings: View {
                 Text("导入将超过保留上限").font(.headline)
                 Text("当前上限为 \(batch.limit) 条。去重后共有 \(batch.count) 条普通记录，超出 \(batch.count - batch.limit) 条。固定和收藏不计入上限。")
                 if options.isEmpty {
-                    Text("最多只能保留 \(AppPreferences.historyCountOptions.max() ?? 0) 条普通记录。两个数据库均未修改，请先管理历史记录。")
+                    Text("最多只能保留 \(AppPreferences.historyCountOptions.max() ?? 0) 条普通记录。当前和旧版的记录均未修改，请先管理历史记录。")
                     HStack { Spacer(); Button("返回管理") { review = nil }.keyboardShortcut(.cancelAction) }
                 } else {
                     Picker("新的保留上限", selection: $selectedLimit) {
@@ -73,7 +73,7 @@ struct LegacyImportSettings: View {
             defer { importing = false }
             do {
                 let count = try await manager.importLegacyHistory(from: source, approval: approval, canImport: onlyRunningVersion)
-                message = count == 0 ? "没有需要导入的新记录。" : "已导入 \(count) 条记录，旧版数据库仍保留。"
+                message = count == 0 ? "没有需要导入的新记录。" : "已导入 \(count) 条记录，旧版记录已保留。"
             } catch where StorageUsage.isOutOfSpace(error) {
                 message = "磁盘空间不足，未能导入。请腾出空间后重试。"
             } catch LegacyImportError.limit(let batch) {
@@ -82,7 +82,7 @@ struct LegacyImportSettings: View {
             } catch let error as LegacyImportError {
                 message = error.errorDescription
             } catch {
-                message = "未能导入，请检查磁盘空间并重试。旧版数据库仍保留。"
+                message = "未能导入，请检查磁盘空间并重试。旧版记录已保留。"
             }
         }
     }
