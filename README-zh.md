@@ -1,4 +1,4 @@
-# ClipboardHistory
+# 贴月 CopyLune · 剪贴板管理器
 
 [English](README.md) | **简体中文**
 
@@ -9,11 +9,11 @@
 ## 安装
 
 1. 打开项目的 [Releases 页面](../../releases/latest)。
-2. 下载最新的 `ClipboardHistory-*.dmg`。
-3. 打开 DMG，把 `ClipboardHistory` 拖到“应用程序”。
+2. 下载最新的 `CopyLune-*.dmg`（更名前为 `ClipboardHistory-*.dmg`）。
+3. 打开 DMG，把 `CopyLune` 拖到“应用程序”。
 4. 第一次启动后，应用图标会出现在菜单栏。
 
-**从 1.2.1 或更早版本升级**：先退出旧版，再按上面的步骤安装，拖入时选择“替换”。从 1.3.0 起，可在“偏好设置 → 关于”中检查并安装后续更新。
+**从 ClipboardHistory 升级**：首次更名需要手动安装。先关闭旧版的登录启动并退出旧版，再安装贴月 CopyLune。新旧版本共用历史、备份和偏好设置，请勿同时运行。确认记录正常后可移除旧的 `.app`，按需重新启用登录启动。后续可在“偏好设置 → 关于”中更新。
 
 任何人都可以从 Releases 下载安装，无需开发者账号。DMG 未签名，App 仅使用本地临时签名（ad-hoc），未使用 Developer ID 签名或 Apple 公证。macOS 可能会阻止从互联网下载的 App。如果遇到这种情况，请先核对 Release 页面公布的 DMG SHA-256；确认这是你信任的官方构建后，可按[安装说明](docs/INSTALL-GUIDE.txt)在“隐私与安全性”中单独批准此 App，无需关闭 Gatekeeper。不要对来源不可信的文件这样操作。
 
@@ -58,7 +58,7 @@
 
 在“关于”中点击“检查更新”会查询 GitHub 上的最新正式版。也可以开启“每天自动检查更新”并选择时间，默认关闭。自动检查只提醒，不会下载。菜单栏图标旁出现 ↑ 时，右键点按图标即可查看新版。
 
-点击“更新”开始下载，可查看进度或取消。应用核对安装包大小和 SHA-256 后，默认询问是否“安装并重启”。选择“稍后”可在退出前回到“关于”继续安装。若勾选“本次下载完成后自动安装并重启应用”，本次校验通过后会直接尝试安装。只重启 ClipboardHistory，记录会短暂中断。macOS 仍可能要求确认。
+点击“更新”开始下载，可查看进度或取消。应用核对安装包大小和 SHA-256 后，默认询问是否“安装并重启”。选择“稍后”可在退出前回到“关于”继续安装。若勾选“本次下载完成后自动安装并重启应用”，本次校验通过后会直接尝试安装。只重启 CopyLune，记录会短暂中断。macOS 仍可能要求确认。
 
 若只显示“手动下载…”，请从发布页下载 DMG，并按上面的安装步骤更新。
 
@@ -97,17 +97,17 @@
 
 需要 macOS、Xcode 26 或更高版本。
 
-1. 使用 Xcode 打开 `ClipboardHistory.xcodeproj`。
+1. 使用 Xcode 打开 `CopyLune.xcodeproj`。
 2. 等待 Swift Package Manager 取得 `KeyboardShortcuts` 3.0.1。
-3. 选择 `ClipboardHistory` scheme 和 `My Mac`。
+3. 选择 `CopyLune` scheme 和 `My Mac`。
 4. 点击运行。
 
 命令行编译：
 
 ```bash
 xcodebuild \
-  -project ClipboardHistory.xcodeproj \
-  -scheme ClipboardHistory \
+  -project CopyLune.xcodeproj \
+  -scheme CopyLune \
   -configuration Debug \
   -destination 'platform=macOS' \
   CODE_SIGNING_ALLOWED=NO \
@@ -123,8 +123,8 @@ xcodebuild \
 ```bash
 set -e
 : "${VERSION:?}" "${BUILD_NUMBER:?}"
-xcodebuild -project ClipboardHistory.xcodeproj \
-  -scheme ClipboardHistory \
+xcodebuild -project CopyLune.xcodeproj \
+  -scheme CopyLune \
   -configuration Release \
   -destination 'generic/platform=macOS' \
   -derivedDataPath build/ReleaseDerivedData \
@@ -132,7 +132,7 @@ xcodebuild -project ClipboardHistory.xcodeproj \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   CODE_SIGNING_ALLOWED=NO \
   build
-APP="build/ReleaseDerivedData/Build/Products/Release/ClipboardHistory.app"
+APP="build/ReleaseDerivedData/Build/Products/Release/CopyLune.app"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" = "$VERSION"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")" = "$BUILD_NUMBER"
 codesign --force --sign - "$APP"

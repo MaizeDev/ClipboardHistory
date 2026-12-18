@@ -3,18 +3,18 @@ import PackageDescription
 
 // Standalone XCTest host. The distributed app is built by the Xcode project.
 let package = Package(
-    name: "ClipboardHistory",
+    name: "CopyLune",
     platforms: [.macOS("15.6")],
     dependencies: [
         .package(url: "https://github.com/sindresorhus/KeyboardShortcuts", exact: "3.0.1")
     ],
     targets: [
         .executableTarget(
-            name: "ClipboardHistory", dependencies: ["KeyboardShortcuts"],
-            path: "ClipboardHistory", exclude: ["Assets.xcassets", "zh-Hans.lproj"],
+            name: "CopyLune", dependencies: ["KeyboardShortcuts"],
+            path: "CopyLune", exclude: ["Assets.xcassets", "zh-Hans.lproj"],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
-        .testTarget(name: "ClipboardHistoryTests", dependencies: ["ClipboardHistory"], path: "ClipboardHistoryTests")
+        .testTarget(name: "CopyLuneTests", dependencies: ["CopyLune"], path: "CopyLuneTests")
     ],
     swiftLanguageModes: [.v5]
 )

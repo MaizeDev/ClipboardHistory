@@ -1,6 +1,6 @@
 //
 //  LogicTests.swift
-//  ClipboardHistory
+//  CopyLune
 //
 //  轻量逻辑测试，不依赖 Xcode 测试 target，直接由
 //  `Tests/run_logic_tests.sh` 编译运行。
@@ -137,7 +137,7 @@ struct LogicTests {
         // 1×1 PNG fixture: Finder file-URL copies should resolve to actual image bytes.
         let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pWQAAAAASUVORK5CYII=")!
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClipboardHistoryImageTest-\(UUID().uuidString)")
+            .appendingPathComponent("CopyLuneImageTest-\(UUID().uuidString)")
         let imageURL = directory.appendingPathComponent("copied.png")
         let textURL = directory.appendingPathComponent("copied.txt")
 

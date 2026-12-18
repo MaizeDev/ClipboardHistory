@@ -1,0 +1,594 @@
+//
+//  HistoryManager.swift
+//  CopyLune
+//
+//  Created by wheat on 8/6/26.
+//
+
+
+import Foundation
+import OSLog
+import SwiftData
+
+private let historyLogger = Logger(
+    subsystem: Bundle.main.bundleIdentifier ?? "CopyLune",
+    category: "History"
+)
+
+/// 负责修改数据库（增、删、固定、收藏、清理）。
+///
+/// 每次修改成功后，会同步更新 `store` 里的轻量记录列表，
+/// 界面只观察 `store`，不直接接触数据库里的对象。
+@MainActor
+final class HistoryManager {
+
+    static let maximumPinnedItemCount = 3
+
+    enum AddResult {
+        case inserted(HistoryItem)
+        case updatedExisting(HistoryItem)
+        case failed
+    }
+
+    // MARK: - Properties
+
+    /// 界面读取历史记录的数据来源。
+    let store: HistoryStore
+    let initialLoadSucceeded: Bool
+    let storeURL: URL?
+
+    private let modelContext: ModelContext
+    private let maximumUnpinnedItemCount: () -> Int
+    private let retentionDays: () -> Int
+
+    // MARK: - Initialization
+
+    init(
+        modelContainer: ModelContainer,
+        maximumUnpinnedItemCount: @escaping () -> Int = { 1_000 },
+        retentionDays: @escaping () -> Int = { 0 },
+        saveImportLimit: ((Int) -> Bool)? = nil
+    ) {
+        let context = modelContainer.mainContext
+
+        let configuration = modelContainer.configurations.first
+        self.storeURL = configuration?.isStoredInMemoryOnly == false ? configuration?.url : nil
+        self.modelContext = context
+        self.maximumUnpinnedItemCount = maximumUnpinnedItemCount
+        self.retentionDays = retentionDays
+        self.saveImportLimit = saveImportLimit
+        self.store = HistoryStore(modelContext: context)
+
+        self.initialLoadSucceeded = store.reload()
+        if initialLoadSucceeded {
+            recoverLimit()
+            normalizePinnedItems()
+        }
+    }
+
+    private let saveImportLimit: ((Int) -> Bool)?
+    private var importing = false
+    private(set) var limitRecoveryPending = false
+
+    private func recoverLimit() {
+        guard let storeURL else { return }
+        let url = PendingImportLimit.url(for: storeURL)
+        do {
+            let data = try Data(contentsOf: url)
+            let receipt = try JSONDecoder().decode(PendingImportLimit.self, from: data)
+            if store.rows.contains(where: { $0.id == receipt.insertedID }),
+               saveImportLimit?(max(receipt.limit, maximumUnpinnedItemCount())) != true {
+                throw LegacyImportError.pending
+            }
+            try FileManager.default.removeItem(at: url)
+        } catch CocoaError.fileReadNoSuchFile { return }
+        catch { limitRecoveryPending = true }
+    }
+
+    func importLegacyHistory(
+        from source: URL, approval: (review: LegacyImportReview, limit: Int)? = nil,
+        canImport: () -> Bool = { true }
+    ) async throws -> Int {
+        guard !limitRecoveryPending else { throw LegacyImportError.pending }
+        guard !importing, initialLoadSucceeded, let storeURL, storeURL != source, canImport()
+        else { throw LegacyImportError.unavailable }
+        importing = true
+        defer { importing = false }
+        let revision = store.revision
+        let limit = maximumUnpinnedItemCount()
+        let days = retentionDays()
+        let staging = try await LegacyHistoryImport.verifiedCopy(of: source, destination: storeURL)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        try Task.checkCancellation()
+        guard revision == store.revision, !modelContext.hasChanges, canImport(),
+              limit == maximumUnpinnedItemCount(), days == retentionDays() else { throw LegacyImportError.changed }
+        let batch = try LegacyHistoryImport.batch(copy: staging.appendingPathComponent(source.lastPathComponent),
+                                                  rows: store.rows, revision: revision, limit: limit, days: days)
+        if let approval, approval.review != batch.review { throw LegacyImportError.changed }
+        guard let first = batch.items.first else { return 0 }
+        try Task.checkCancellation()
+        guard canImport() else { throw LegacyImportError.changed }
+        if limit >= 0 && batch.review.count > limit {
+            guard let approval, batch.review.options(from: HistoryRetention.countOptions).contains(approval.limit),
+                  saveImportLimit != nil
+            else { throw LegacyImportError.limit(batch.review) }
+            try PendingImportLimit(insertedID: first.id, limit: approval.limit).stage(for: storeURL)
+        }
+        let imported = batch.items.map { $0.makeItem() }
+        do {
+            for item in imported { modelContext.insert(item) }
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            if approval != nil { try? FileManager.default.removeItem(at: PendingImportLimit.url(for: storeURL)) }
+            throw error
+        }
+        store.appendImported(imported)
+        if approval != nil {
+            recoverLimit()
+            if limitRecoveryPending { throw LegacyImportError.pending }
+        }
+        return imported.count
+    }
+
+    // MARK: - Add
+
+    @discardableResult
+    func add(capture: ClipboardCapture) -> AddResult {
+        do {
+            if let existingItem = try fetchItem(
+                contentHash: capture.contentHash
+            ) {
+                existingItem.timestamp = capture.capturedAt
+                existingItem.sourceAppName = capture.sourceAppName
+                existingItem.sourceBundleID = capture.sourceBundleID
+
+                // 再次复制同样的内容时，用这次的附加格式覆盖旧快照。
+                // 否则从另一个应用复制相同文字时，粘贴出来还是上一次的格式。
+                if existingItem.type == .fileURL {
+                    let types = StoredFormats.types(existingItem.formatsData)
+                    if !types.isEmpty, !types.contains(HistoryFiles.previousBatch) {
+                        let old = existingItem.formats
+                        guard !old.isEmpty, let marked = StoredFormats.encode(old + [
+                            StoredFormat(type: HistoryFiles.previousBatch, data: Data())
+                        ]) else { throw CocoaError(.fileWriteUnknown) }
+                        existingItem.replaceFormats(marked)
+                    }
+                } else if existingItem.formatsData != capture.formatsData {
+                    existingItem.replaceFormats(capture.formatsData)
+                }
+
+                try modelContext.save()
+                store.upsert(existingItem)
+                cleanupIfNeeded()
+
+                return .updatedExisting(existingItem)
+            }
+
+            let item = HistoryItem(
+                contentData: capture.contentData,
+                contentType: capture.contentType,
+                timestamp: capture.capturedAt,
+                sourceAppName: capture.sourceAppName,
+                sourceBundleID: capture.sourceBundleID,
+                contentHash: capture.contentHash,
+                formatsData: capture.formatsData
+            )
+
+            modelContext.insert(item)
+            try modelContext.save()
+            store.upsert(item)
+
+            cleanupIfNeeded()
+
+            return .inserted(item)
+        } catch {
+            historyLogger.error(
+                "添加剪贴板记录失败：\(error.localizedDescription, privacy: .private)"
+            )
+            modelContext.rollback()
+            return .failed
+        }
+    }
+
+    /// A delayed match must never resurrect a deleted item or change a newer copy.
+    func attachMetadata(_ formats: [StoredFormat], id: UUID, capturedAt: Date, source: (name: String, id: String)? = nil) {
+        guard let item = store.item(id: id), item.type == .image || item.type == .fileURL,
+              item.timestamp == capturedAt, let encoded = StoredFormats.encode(formats) else { return }
+        if let previous = item.formatsData {
+            // 超限、部分读取失败或任务中断时，整组保留上次成功保存的版本。
+            let types = StoredFormats.types(previous)
+            guard item.type == .fileURL, types.contains(HistoryFiles.previousBatch),
+                  Set(types).subtracting([HistoryFiles.previousBatch]).isSubset(of: formats.map(\.type)) else { return }
+        }
+        item.replaceFormats(encoded)
+        if let source {
+            item.sourceAppName = source.name
+            item.sourceBundleID = source.id
+        }
+        do {
+            try modelContext.save()
+            store.refresh(ids: [id])
+        } catch { modelContext.rollback() }
+    }
+
+    // MARK: - Fetch
+
+    func fetchItem(contentHash: String) throws -> HistoryItem? {
+        let hash = contentHash
+
+        var descriptor = FetchDescriptor<HistoryItem>(
+            predicate: #Predicate<HistoryItem> { item in
+                item.contentHash == hash
+            }
+        )
+
+        descriptor.fetchLimit = 1
+
+        return try modelContext.fetch(descriptor).first
+    }
+
+    var hasPendingCopies: Bool { !pendingCopies.isEmpty }
+    private var pendingCopies: [UUID: Date] = [:]
+
+    func beginCopy(id: UUID, date: Date) { pendingCopies[id] = date }
+
+    func finishCopy(id: UUID, date: Date) {
+        if pendingCopies[id] == date { pendingCopies[id] = nil }
+    }
+
+    func isSavingCopy(_ row: HistoryRow) -> Bool { pendingCopies[row.id] != nil }
+
+    /// A single save with no suspension between the final model checks and commit.
+    func deleteInvalid(_ rows: [HistoryRow], single: Bool,
+                       save: (ModelContext) throws -> Void = { try $0.save() }) throws -> (Int, HistoryItemSnapshot?) {
+        guard initialLoadSucceeded, !rows.isEmpty, !single || rows.count == 1 else { return (0, nil) }
+        let expected = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        let type = ClipboardContentType.fileURL.rawValue
+        let descriptor = FetchDescriptor<HistoryItem>(predicate: #Predicate { $0.contentType == type })
+        var removed = Set<UUID>()
+        var snapshot: HistoryItemSnapshot?
+        do {
+            for item in try modelContext.fetch(descriptor) {
+                guard let row = expected[item.id], row.canBeInvalid, !isSavingCopy(row),
+                      single || !row.isProtected, item.formatsData == nil, HistoryRow(item: item) == row else { continue }
+                if single { snapshot = HistoryItemSnapshot(item: item) }
+                removed.insert(item.id)
+                modelContext.delete(item)
+            }
+            guard !removed.isEmpty else { return (0, nil) }
+            try save(modelContext)
+            store.remove(ids: removed)
+            return (removed.count, snapshot)
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
+    // MARK: - Delete
+
+    /// 删除一条记录。
+    /// 成功时返回删除前的完整副本，调用方可以用它来“撤销删除”；失败时返回 nil。
+    @discardableResult
+    func delete(id: UUID) -> HistoryItemSnapshot? {
+        do {
+            guard let item = try store.fetchItem(id: id) else {
+                store.remove(ids: [id])
+                return nil
+            }
+            let snapshot = HistoryItemSnapshot(item: item)
+            modelContext.delete(item)
+            try modelContext.save()
+            store.remove(ids: [id])
+
+            return snapshot
+        } catch {
+            historyLogger.error(
+                "删除剪贴板记录失败：\(error.localizedDescription, privacy: .private)"
+            )
+            modelContext.rollback()
+            return nil
+        }
+    }
+
+    @discardableResult
+    func deleteAll() -> Bool {
+        guard initialLoadSucceeded else { return false }
+        do {
+            let items = try modelContext.fetch(
+                FetchDescriptor<HistoryItem>()
+            )
+
+            for item in items {
+                modelContext.delete(item)
+            }
+
+            try modelContext.save()
+            store.removeAll()
+            return true
+        } catch {
+            historyLogger.error(
+                "清空剪贴板历史失败：\(error.localizedDescription, privacy: .private)"
+            )
+            modelContext.rollback()
+            return false
+        }
+    }
+
+    // MARK: - Restore
+
+    /// 用删除前的副本恢复一条记录。
+    @discardableResult
+    func restore(snapshot: HistoryItemSnapshot) -> Bool {
+        do {
+            var changedPinnedIDs: [UUID] = []
+
+            // 删除之后如果又复制了同样的内容，库里已经有一条相同哈希的记录了。
+            // 这时不再重复创建，只把删除前的状态合并回去。
+            if let existingItem = try fetchItem(
+                contentHash: snapshot.contentHash
+            ) {
+                if snapshot.isFavorite && !existingItem.isFavorite {
+                    existingItem.isFavorite = true
+                    existingItem.favoritedAt = snapshot.favoritedAt ?? .now
+                }
+
+                if snapshot.isPinned && !existingItem.isPinned {
+                    changedPinnedIDs += try trimPinnedItems(
+                        keeping: Self.maximumPinnedItemCount - 1
+                    )
+                    existingItem.isPinned = true
+                    existingItem.pinnedAt = snapshot.pinnedAt ?? .now
+                }
+
+                try modelContext.save()
+
+                store.refresh(ids: changedPinnedIDs)
+                store.upsert(existingItem)
+
+                return true
+            }
+
+            if snapshot.isPinned {
+                changedPinnedIDs = try trimPinnedItems(
+                    keeping: Self.maximumPinnedItemCount - 1
+                )
+            }
+
+            let item = snapshot.makeItem()
+
+            modelContext.insert(item)
+            try modelContext.save()
+
+            store.refresh(ids: changedPinnedIDs)
+            store.upsert(item)
+
+            return true
+        } catch {
+            historyLogger.error(
+                "恢复剪贴板记录失败：\(error.localizedDescription, privacy: .private)"
+            )
+            modelContext.rollback()
+            return false
+        }
+    }
+
+    // MARK: - Pin
+
+    func setPinned(
+        _ isPinned: Bool,
+        id: UUID
+    ) {
+        guard let item = store.item(id: id) else {
+            return
+        }
+
+        do {
+            var changedIDs = [id]
+
+            if isPinned && !item.isPinned {
+                changedIDs += try trimPinnedItems(
+                    keeping: Self.maximumPinnedItemCount - 1
+                )
+            }
+
+            item.isPinned = isPinned
+            item.pinnedAt = isPinned ? .now : nil
+            try modelContext.save()
+
+            store.refresh(ids: changedIDs)
+        } catch {
+            historyLogger.error(
+                "修改固定状态失败：\(error.localizedDescription, privacy: .private)"
+            )
+            modelContext.rollback()
+        }
+    }
+
+    func togglePinned(id: UUID) {
+        guard let item = store.item(id: id) else {
+            return
+        }
+
+        setPinned(!item.isPinned, id: id)
+    }
+
+    // MARK: - Favorite
+
+    func setFavorite(
+        _ isFavorite: Bool,
+        id: UUID
+    ) {
+        guard let item = store.item(id: id) else {
+            return
+        }
+
+        do {
+            item.isFavorite = isFavorite
+            item.favoritedAt = isFavorite ? .now : nil
+            try modelContext.save()
+
+            store.refresh(ids: [id])
+        } catch {
+            historyLogger.error(
+                "修改收藏状态失败：\(error.localizedDescription, privacy: .private)"
+            )
+            modelContext.rollback()
+        }
+    }
+
+    func toggleFavorite(id: UUID) {
+        guard let item = store.item(id: id) else {
+            return
+        }
+
+        setFavorite(!item.isFavorite, id: id)
+    }
+
+    // MARK: - Cleanup
+
+    /// 清理多余和过期的普通记录（固定和收藏的永远不会被清理）。
+    func cleanupIfNeeded() {
+        guard initialLoadSucceeded, !limitRecoveryPending else { return }
+        removeExpiredItems()
+        removeItemsOverLimit()
+    }
+
+    private func removeExpiredItems() {
+        let days = retentionDays()
+
+        guard days > 0 else {
+            return
+        }
+
+        let cutoff = HistoryRetention.cutoff(days: days)
+
+        let predicate = #Predicate<HistoryItem> { item in
+            item.isPinned == false
+                && item.isFavorite == false
+                && item.timestamp < cutoff
+        }
+
+        do {
+            let expiredItems = try modelContext.fetch(
+                FetchDescriptor<HistoryItem>(predicate: predicate)
+            )
+
+            guard !expiredItems.isEmpty else {
+                return
+            }
+
+            let deletedIDs = Set(expiredItems.map(\.id))
+
+            for item in expiredItems {
+                modelContext.delete(item)
+            }
+
+            try modelContext.save()
+            store.remove(ids: deletedIDs)
+        } catch {
+            historyLogger.error(
+                "删除过期记录失败：\(error.localizedDescription, privacy: .private)"
+            )
+            modelContext.rollback()
+        }
+    }
+
+    private func removeItemsOverLimit() {
+        let itemLimit = maximumUnpinnedItemCount()
+
+        guard itemLimit >= 0 else {
+            return
+        }
+
+        let predicate = #Predicate<HistoryItem> { item in
+            item.isPinned == false && item.isFavorite == false
+        }
+
+        do {
+            // 先只数一下有多少条。没超过上限就直接结束，不需要把记录取出来。
+            let totalCount = try modelContext.fetchCount(
+                FetchDescriptor<HistoryItem>(predicate: predicate)
+            )
+
+            let excess = HistoryRetention.excess(total: totalCount, limit: itemLimit)
+            guard excess > 0 else {
+                return
+            }
+
+            // 超过上限时，只取出最旧的那几条（多出来的部分）。
+            var oldestDescriptor = FetchDescriptor<HistoryItem>(
+                predicate: predicate,
+                sortBy: [
+                    SortDescriptor(
+                        \HistoryItem.timestamp,
+                        order: .forward
+                    )
+                ]
+            )
+            oldestDescriptor.fetchLimit = excess
+
+            let excessItems = try modelContext.fetch(oldestDescriptor)
+            let deletedIDs = Set(excessItems.map(\.id))
+
+            for item in excessItems {
+                modelContext.delete(item)
+            }
+
+            try modelContext.save()
+            store.remove(ids: deletedIDs)
+        } catch {
+            historyLogger.error(
+                "自动清理历史失败：\(error.localizedDescription, privacy: .private)"
+            )
+            modelContext.rollback()
+        }
+    }
+
+    private func normalizePinnedItems() {
+        do {
+            let changedIDs = try trimPinnedItems(
+                keeping: Self.maximumPinnedItemCount
+            )
+
+            if !changedIDs.isEmpty {
+                try modelContext.save()
+                store.refresh(ids: changedIDs)
+            }
+        } catch {
+            historyLogger.error(
+                "整理固定记录失败：\(error.localizedDescription, privacy: .private)"
+            )
+            modelContext.rollback()
+        }
+    }
+
+    /// 把固定记录裁剪到最多 `maximumCount` 条（取消最早固定的）。
+    /// 返回被取消固定的记录 id，调用方据此刷新界面。
+    @discardableResult
+    private func trimPinnedItems(keeping maximumCount: Int) throws -> [UUID] {
+        let pinnedItems = try modelContext.fetch(
+            FetchDescriptor<HistoryItem>(
+                predicate: #Predicate<HistoryItem> { item in
+                    item.isPinned == true
+                }
+            )
+        )
+        .sorted {
+            ($0.pinnedAt ?? $0.timestamp) <
+                ($1.pinnedAt ?? $1.timestamp)
+        }
+
+        let itemsToUnpin = pinnedItems.prefix(
+            max(0, pinnedItems.count - maximumCount)
+        )
+
+        for pinnedItem in itemsToUnpin {
+            pinnedItem.isPinned = false
+            pinnedItem.pinnedAt = nil
+        }
+
+        return itemsToUnpin.map(\.id)
+    }
+}
